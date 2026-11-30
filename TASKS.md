@@ -114,6 +114,17 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
   such as `x.Pdf` that `.gitignore` misses on Linux (T-006 review N2).
   Also report a non-200 response from the fetch script clearly (`--write-out '%{http_code}'`):
   a 3xx now fails closed but shows up as a SHA-256 mismatch on an empty body (T-006 security N1).
+- T-014 and T-015 (T-013 security S3, Low): Spring's default 400 for a malformed path value
+  (for example `GET /api/v1/jobs/not-a-uuid`) is not a problem detail, echoes the path, and
+  `DefaultHandlerExceptionResolver` logs a WARN with the client's value. Turn on MVC problem
+  details, handle `MethodArgumentTypeMismatchException` without logging the value, cover it in
+  `ErrorResponseTest` and `LogPrivacyTest`, and include `/api/v1/jobs/{id}` in the Host-check test.
+- Second card that needs a `java.time.Clock` (T-013 review R4, Low): the app's only `Clock`
+  bean is in `jobs.internal.JobsConfiguration`; move it to application-level configuration
+  instead of defining a second one, which would fail startup.
+- Extract card (T-013 round 2): the `JobHandler` runs on its own thread under the worker's
+  5-minute limit and must enforce its own 30-second parse timeout (`parse_timeout`) and be
+  idempotent, because a call that ignores the interrupt can overlap its retry.
 - Rules loader card (T-007 security review, proposed TM-09a): parse rules YAML safely into typed
   records (SafeConstructor or Jackson YAML, no tags, no aliases, code-point limit, unknown
   fields rejected); amounts must be quoted strings parsed to `BigDecimal`; dates as `LocalDate`;
