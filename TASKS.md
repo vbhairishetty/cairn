@@ -70,6 +70,15 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
   MAVEN_USER_HOME` at the top, so a caller's wrapper credentials cannot send it to the network
   (security S5); optionally split the Maven zip cache into `actions/cache/restore` and
   `actions/cache/save` so a failing job still saves the verified zip (review R2, director call).
+- First card that maps `SourceRef` to or from JSON (T-005 security review S2, Low): cap the
+  nesting depth of `Computed` (Jackson `StreamReadConstraints.maxNestingDepth` or a depth check),
+  so deep input is rejected with a 400 or IAE, not a `StackOverflowError`.
+- Log-privacy test card (T-005 security review S3, Low): `Money` and `SourceRef` records print
+  their values in `toString`; never log them or put them in exception text, and include fixture
+  amounts and assumption labels in the values `LogPrivacyTest` scans for.
+- First mapper that builds `Money` from a `BigDecimal` with an exponent (T-005 round 2 note):
+  zero with a large positive exponent (`0E+11` and up) counts as 11 or more integer digits and is
+  rejected; normalize such zeros before calling `Money.of` if they can occur.
 - Rules loader card (T-007 security review, proposed TM-09a): parse rules YAML safely into typed
   records (SafeConstructor or Jackson YAML, no tags, no aliases, code-point limit, unknown
   fields rejected); amounts must be quoted strings parsed to `BigDecimal`; dates as `LocalDate`;
