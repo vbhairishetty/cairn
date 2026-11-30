@@ -654,6 +654,8 @@ Findings are rated High, Medium or Low as defined in `.claude/rules/security.md`
 
 **Revised Nov 23, 2026 (director decision):** the build ran about four days behind this table, so v0.1.0 moves to Wed Dec 2, 2026 with the same scope. The day table below is the original plan and keeps its order; each day's actual tasks come from `/plan-day` and `TASKS.md`. The slip triggers and cut list still apply, counted against the new date.
 
+**Revised Nov 30, 2026 (director decision):** the slip triggers for Days 3 and 4 had fired, so cut-list items 1 to 3 (Ask Cairn, the red-flag scanner, and dental and vision parsing, keeping manual entry) are cut, and v0.1.0 moves to Fri Dec 11, 2026. The remaining slip triggers re-arm against that date, and the orchestrator reports by the end of Thu Dec 3 if fewer than 2 cards a day are merging, so further cuts are decided early.
+
 *This section is the build plan for the director.* The day is about 10 hours: 6.5 on Cairn (standup, approvals and escalations), 2 on a separate Spring Boot course the director is following (the "Tutorial" column gives timestamps into that course; it is not part of Cairn), and 1.5 for the walkthrough and algorithm practice. The pipeline is built in order (upload, extract, normalize, compute, show), so something works end to end each day. Per-task order and dependencies live in `TASKS.md` and the task cards; this table is the day-level plan.
 
 **Daily rhythm**
@@ -719,6 +721,8 @@ The biggest risk is extraction quality across insurers on Day 3; the plan protec
 | Not advice | Insurance, legal and immigration decisions | Disclaimer in the app and README |
 
 **Cut list, first to go.** Each cut names the "Done means" item or threat test it drops.
+
+Status (Nov 30, 2026): items 1 to 3 are cut. Items 4 and 5 remain on the list.
 
 1. Ask Cairn (drops the prompt-injection threat test, which is marked "not shipped")
 2. Red-flag scanner (drops nothing in "Done means")
