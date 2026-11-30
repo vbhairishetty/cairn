@@ -5,7 +5,7 @@ lists the threats specific to Cairn, the defense for each, and the test that pro
 defense. Every threat must have a passing test before release. The security reviewer adds new
 entries when a change introduces a new risk.
 
-Last reviewed: 2026-11-19 in the design review, approved by the director
+Last reviewed: 2026-11-30 in T-016 (TM-02 not shipped, TM-19 added). First reviewed 2026-11-19 in the design review, approved by the director.
 
 ## Assets
 
