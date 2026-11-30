@@ -60,4 +60,4 @@ file records it as a copay.
 | --- | --- | --- | --- |
 | Every value against the page images (30 service rows x 2 networks, 4 limits, 3 coverage examples, header) | Orchestrator | 2026-11-30 | All values match. All 130 `source.text` values are found in the PDFBox text (the two page-spanning cells checked half by half). The file validates against `cairn-plan-v1.json` (Draft 2020-12, checked locally with `jsonschema` 4.23.0; eight deliberately broken copies are rejected) |
 | Ten values re-checked against the PDF (p1 plan type and out-of-pocket, p2 preventive, generic_rx, out-of-network ER and the ER note to p3, p3 out-of-network ambulance and the habilitation note to p4, p4 DME, p6 fracture and baby totals) | Independent reviewer | 2026-11-30 | All ten match; all 30 rows present for both networks |
-| Five values spot-checked against the PDF | Director | pending | |
+| Five values spot-checked against the PDF (p1 out-of-pocket limit, p2 emergency room care both networks, p3 hospital facility fee, p4 durable medical equipment, p6 Peg's copayments, limits and total) | Director | 2026-11-30 | All five match |
