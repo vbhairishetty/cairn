@@ -41,6 +41,7 @@ public class JobWorker implements AutoCloseable {
   private final Clock clock;
   private final Duration lease;
   private final Duration handlerTimeout;
+  private final int maxStuckHandlers;
   // A new thread when the last one is still busy, so a handler that ignores its interrupt cannot
   // block later jobs.
   private final ExecutorService handlerThreads =
@@ -51,11 +52,16 @@ public class JobWorker implements AutoCloseable {
       });
   private final String workerId;
 
-  // Guards paused and inFlight together, so after pause() returns no new claim can start.
+  // Guards the fields below, so after pause() returns no new claim can start, and idle waits see
+  // both polls in flight and handler calls whose thread has not returned yet.
   private final ReentrantLock lock = new ReentrantLock();
   private final Condition idle = lock.newCondition();
   private boolean paused;
+  private boolean stuck;
   private int inFlight;
+  // Counted from the moment a handler thread starts until it returns. One worker runs one call at
+  // a time, so any call still live when a poll starts is one that ran past its limit.
+  private int liveCalls;
 
   public JobWorker(
       JobRepository repository,
@@ -70,15 +76,17 @@ public class JobWorker implements AutoCloseable {
     this.clock = Objects.requireNonNull(clock, "clock");
     this.lease = properties.lease();
     this.handlerTimeout = properties.handlerTimeout();
+    this.maxStuckHandlers = properties.maxStuckHandlers();
     this.workerId = Objects.requireNonNull(workerId, "workerId");
   }
 
   /**
    * Takes back expired leases, then claims and runs at most one due job. Returns true when it ran a
-   * job, false when paused or nothing was due.
+   * job, false when paused, interrupted, held back by stuck handler calls, or nothing was due.
    */
   public boolean pollOnce() {
-    if (!enter()) {
+    // An interrupted thread is being stopped; claiming now would charge an attempt for nothing.
+    if (Thread.currentThread().isInterrupted() || !enter()) {
       return false;
     }
     try {
@@ -124,7 +132,7 @@ public class JobWorker implements AutoCloseable {
     long remaining = timeout.toNanos();
     lock.lock();
     try {
-      while (inFlight > 0) {
+      while (inFlight > 0 || liveCalls > 0) {
         if (remaining <= 0) {
           return false;
         }
@@ -133,14 +141,19 @@ public class JobWorker implements AutoCloseable {
       return true;
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
-      return inFlight == 0;
+      return inFlight == 0 && liveCalls == 0;
     } finally {
       lock.unlock();
     }
   }
 
   private void run(ClaimedJob job) {
-    JobOutcome outcome = handle(job);
+    Optional<JobOutcome> result = handle(job);
+    if (result.isEmpty()) {
+      release(job);
+      return;
+    }
+    JobOutcome outcome = result.get();
     Instant now = now();
     boolean recorded =
         switch (outcome) {
@@ -154,25 +167,67 @@ public class JobWorker implements AutoCloseable {
 
   // Runs the handler on its own thread under the time limit. Nothing it throws escapes, not even
   // an Error, so the claim is always recorded through the fenced update and the worker keeps
-  // running. Only class names are logged, since a message may hold document text.
-  private JobOutcome handle(ClaimedJob job) {
+  // running. Only class names are logged, since a message may hold document text. Returns empty
+  // when this worker's thread was interrupted, which means it is being stopped.
+  private Optional<JobOutcome> handle(ClaimedJob job) {
     JobHandler handler = handlers.get(job.type());
-    Future<JobOutcome> call = handlerThreads.submit(() -> handler.handle(job.documentId()));
+    Future<JobOutcome> call = handlerThreads.submit(() -> countedCall(handler, job));
     try {
       JobOutcome outcome = call.get(handlerTimeout.toNanos(), TimeUnit.NANOSECONDS);
-      return outcome == null ? JobOutcome.failure(JobErrorCode.INTERNAL_ERROR) : outcome;
+      return Optional.of(
+          outcome == null ? JobOutcome.failure(JobErrorCode.INTERNAL_ERROR) : outcome);
     } catch (ExecutionException e) {
       Throwable cause = e.getCause() == null ? e : e.getCause();
       logAttemptProblem(job, "threw", cause.getClass().getName());
+      return Optional.of(JobOutcome.failure(JobErrorCode.INTERNAL_ERROR));
     } catch (TimeoutException e) {
+      // Not retried: a document that hangs the parser once would hang it again and cost a thread.
       call.cancel(true);
       logAttemptProblem(job, "ran past its time limit", "none");
+      return Optional.of(JobOutcome.failure(JobErrorCode.PARSE_TIMEOUT));
     } catch (InterruptedException e) {
       call.cancel(true);
       Thread.currentThread().interrupt();
       logAttemptProblem(job, "was interrupted", "none");
+      return Optional.empty();
     }
-    return JobOutcome.failure(JobErrorCode.INTERNAL_ERROR);
+  }
+
+  // Counts inside the task, so a call cancelled before its thread starts is never counted.
+  private JobOutcome countedCall(JobHandler handler, ClaimedJob job) {
+    lock.lock();
+    try {
+      liveCalls++;
+    } finally {
+      lock.unlock();
+    }
+    try {
+      return handler.handle(job.documentId());
+    } finally {
+      lock.lock();
+      try {
+        liveCalls--;
+        signalIfIdle();
+      } finally {
+        lock.unlock();
+      }
+    }
+  }
+
+  // The interrupt is cleared while the row is written so the database call is not disturbed.
+  private void release(ClaimedJob job) {
+    boolean interrupted = Thread.interrupted();
+    try {
+      if (repository.release(job, now())) {
+        log.info("job released on stop jobId={} documentId={}", job.id(), job.documentId());
+      } else {
+        log.warn("job lease lost before the result was saved jobId={}", job.id());
+      }
+    } finally {
+      if (interrupted) {
+        Thread.currentThread().interrupt();
+      }
+    }
   }
 
   private static void logAttemptProblem(ClaimedJob job, String what, String exception) {
@@ -219,6 +274,17 @@ public class JobWorker implements AutoCloseable {
       if (paused) {
         return false;
       }
+      if (liveCalls >= maxStuckHandlers) {
+        if (!stuck) {
+          stuck = true;
+          log.warn("job handler calls stuck count={}", liveCalls);
+        }
+        return false;
+      }
+      if (stuck) {
+        stuck = false;
+        log.info("job handler calls no longer stuck count={}", liveCalls);
+      }
       inFlight++;
       return true;
     } finally {
@@ -230,11 +296,16 @@ public class JobWorker implements AutoCloseable {
     lock.lock();
     try {
       inFlight--;
-      if (inFlight == 0) {
-        idle.signalAll();
-      }
+      signalIfIdle();
     } finally {
       lock.unlock();
+    }
+  }
+
+  // Caller holds the lock.
+  private void signalIfIdle() {
+    if (inFlight == 0 && liveCalls == 0) {
+      idle.signalAll();
     }
   }
 

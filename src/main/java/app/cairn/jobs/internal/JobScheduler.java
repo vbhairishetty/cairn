@@ -23,12 +23,12 @@ import org.springframework.stereotype.Component;
 class JobScheduler implements SmartLifecycle {
 
   private static final Logger log = LoggerFactory.getLogger(JobScheduler.class);
-  private static final long STOP_WAIT_SECONDS = 30;
 
   private final JobWorker worker;
   private final JobsProperties properties;
   private ScheduledExecutorService executor;
   private ScheduledFuture<?> schedule;
+  private volatile boolean stopping;
 
   JobScheduler(JobWorker worker, JobsProperties properties) {
     this.worker = worker;
@@ -37,6 +37,7 @@ class JobScheduler implements SmartLifecycle {
 
   @Override
   public synchronized void start() {
+    stopping = false;
     executor =
         Executors.newSingleThreadScheduledExecutor(runnable -> {
           Thread thread = new Thread(runnable, "cairn-job-worker");
@@ -48,16 +49,23 @@ class JobScheduler implements SmartLifecycle {
         executor.scheduleWithFixedDelay(this::drain, delayMs, delayMs, TimeUnit.MILLISECONDS);
   }
 
+  // Waits for a running job, then interrupts it; the worker puts that job back in the queue and
+  // the drain loop claims nothing more. The second wait lets that release finish before returning.
   @Override
   public synchronized void stop() {
     if (executor == null) {
       return;
     }
+    stopping = true;
     schedule.cancel(false);
     executor.shutdown();
+    long waitMs = properties.stopWait().toMillis();
     try {
-      if (!executor.awaitTermination(STOP_WAIT_SECONDS, TimeUnit.SECONDS)) {
+      if (!executor.awaitTermination(waitMs, TimeUnit.MILLISECONDS)) {
         executor.shutdownNow();
+        if (!executor.awaitTermination(waitMs, TimeUnit.MILLISECONDS)) {
+          log.warn("job worker thread did not stop in time");
+        }
       }
     } catch (InterruptedException e) {
       executor.shutdownNow();
@@ -75,7 +83,7 @@ class JobScheduler implements SmartLifecycle {
   // Only the class name is logged, since a message may hold document text.
   private void drain() {
     try {
-      while (worker.pollOnce()) {
+      while (!stopping && !Thread.currentThread().isInterrupted() && worker.pollOnce()) {
         // keep going until nothing is due
       }
     } catch (Throwable t) {

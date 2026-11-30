@@ -27,6 +27,9 @@ public interface JobQueue {
   /** Lets the worker claim jobs again. */
   void resume();
 
-  /** Waits until no job is running in this worker; returns false if the timeout passes first. */
+  /**
+   * Waits until no job is running in this worker and no timed-out handler call is still running;
+   * returns false if the timeout passes first.
+   */
   boolean awaitIdle(Duration timeout);
 }

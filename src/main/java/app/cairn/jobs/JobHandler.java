@@ -8,10 +8,12 @@ import java.util.UUID;
  * as a retryable {@link JobErrorCode#INTERNAL_ERROR}.
  *
  * <p>Each call runs under the worker's time limit ({@code cairn.jobs.handler-timeout}); past it the
- * thread is interrupted and the attempt counts as {@code internal_error}. That limit is only a
- * backstop: a handler must enforce its own, shorter parse timeout and report {@link
- * JobErrorCode#PARSE_TIMEOUT} (the extract card sets 30 seconds). A call that ignores the interrupt
- * may still be running when the retry starts, so a handler must be idempotent.
+ * thread is interrupted and the job fails with {@link JobErrorCode#PARSE_TIMEOUT}, without a retry.
+ * That limit is only a backstop: a handler must enforce its own, shorter parse timeout (the extract
+ * card sets 30 seconds). A call that ignores the interrupt keeps running, and while {@code
+ * cairn.jobs.max-stuck-handlers} such calls run the worker claims nothing. Because a stopped or
+ * timed-out call may still be running when the job runs again, a handler must be safe to run
+ * concurrently with itself for the same document.
  */
 public interface JobHandler {
 

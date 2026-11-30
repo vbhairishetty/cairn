@@ -24,7 +24,12 @@ class DefaultJobQueueTest {
       Clock.fixed(Instant.parse("2026-11-30T10:00:00Z"), ZoneOffset.UTC);
   private static final JobsProperties PROPERTIES =
       new JobsProperties(
-          Duration.ofSeconds(1), Duration.ofMinutes(10), Duration.ofMinutes(5), true);
+          Duration.ofSeconds(1),
+          Duration.ofMinutes(10),
+          Duration.ofMinutes(5),
+          2,
+          Duration.ofSeconds(30),
+          true);
 
   private final JobWorker worker =
       new JobWorker(new JobRepository(null), List.of(), new RetryPolicy(), CLOCK, PROPERTIES, "w");

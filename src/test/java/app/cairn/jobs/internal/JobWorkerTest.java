@@ -12,7 +12,12 @@ class JobWorkerTest {
 
   private final JobsProperties properties =
       new JobsProperties(
-          Duration.ofSeconds(1), Duration.ofMinutes(10), Duration.ofMinutes(5), true);
+          Duration.ofSeconds(1),
+          Duration.ofMinutes(10),
+          Duration.ofMinutes(5),
+          2,
+          Duration.ofSeconds(30),
+          true);
 
   @Test
   void twoHandlersForTheSameTypeStopStartup() {

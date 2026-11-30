@@ -306,7 +306,7 @@ class JobQueueIT {
   }
 
   @Test
-  void handlerThatRunsPastItsTimeLimitIsRequeuedAndTheNextJobRuns() {
+  void handlerThatRunsPastItsTimeLimitFailsWithParseTimeoutAndTheNextJobRuns() {
     UUID slowDocument = UUID.randomUUID();
     UUID slow = jobs.enqueue(JobType.EXTRACT, slowDocument);
     clock.advance(Duration.ofSeconds(1));
@@ -315,7 +315,12 @@ class JobQueueIT {
     handler.willDo(doc -> doc.equals(slowDocument) ? blockOn(neverReleased) : JobOutcome.success());
     JobsProperties shortLimit =
         new JobsProperties(
-            Duration.ofSeconds(1), Duration.ofMinutes(10), Duration.ofMillis(200), false);
+            Duration.ofSeconds(1),
+            Duration.ofMinutes(10),
+            Duration.ofMillis(200),
+            2,
+            Duration.ofSeconds(30),
+            false);
 
     try (JobWorker limited =
         new JobWorker(
@@ -332,10 +337,9 @@ class JobQueueIT {
                 slow,
                 JobType.EXTRACT,
                 slowDocument,
-                JobStatus.QUEUED,
+                JobStatus.FAILED,
                 1,
-                JobErrorCode.INTERNAL_ERROR));
-    assertThat(row(slow).nextRunAt()).isEqualTo(START.plusSeconds(1).plusSeconds(30));
+                JobErrorCode.PARSE_TIMEOUT));
     assertThat(jobs.status(next).orElseThrow().status()).isEqualTo(JobStatus.DONE);
   }
 

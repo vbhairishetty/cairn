@@ -23,6 +23,8 @@ class JobsPropertiesTest {
       assertThat(properties.pollInterval()).isEqualTo(Duration.ofSeconds(1));
       assertThat(properties.lease()).isEqualTo(Duration.ofMinutes(10));
       assertThat(properties.handlerTimeout()).isEqualTo(Duration.ofMinutes(5));
+      assertThat(properties.maxStuckHandlers()).isEqualTo(2);
+      assertThat(properties.stopWait()).isEqualTo(Duration.ofSeconds(30));
       assertThat(properties.workerEnabled()).isTrue();
     });
   }
@@ -34,6 +36,8 @@ class JobsPropertiesTest {
             "cairn.jobs.poll-interval=250ms",
             "cairn.jobs.lease=5m",
             "cairn.jobs.handler-timeout=90s",
+            "cairn.jobs.max-stuck-handlers=4",
+            "cairn.jobs.stop-wait=5s",
             "cairn.jobs.worker-enabled=false")
         .run(context -> {
           JobsProperties properties = context.getBean(JobsProperties.class);
@@ -41,6 +45,8 @@ class JobsPropertiesTest {
           assertThat(properties.pollInterval()).isEqualTo(Duration.ofMillis(250));
           assertThat(properties.lease()).isEqualTo(Duration.ofMinutes(5));
           assertThat(properties.handlerTimeout()).isEqualTo(Duration.ofSeconds(90));
+          assertThat(properties.maxStuckHandlers()).isEqualTo(4);
+          assertThat(properties.stopWait()).isEqualTo(Duration.ofSeconds(5));
           assertThat(properties.workerEnabled()).isFalse();
         });
   }
@@ -64,6 +70,23 @@ class JobsPropertiesTest {
             "cairn.jobs.poll-interval=" + pollInterval,
             "cairn.jobs.lease=" + lease,
             "cairn.jobs.handler-timeout=" + handlerTimeout)
+        .run(context ->
+            assertThat(context)
+                .hasFailed()
+                .getFailure()
+                .hasRootCauseInstanceOf(IllegalArgumentException.class));
+  }
+
+  @ParameterizedTest(name = "{0} is rejected")
+  @CsvSource({
+    "cairn.jobs.max-stuck-handlers=0",
+    "cairn.jobs.max-stuck-handlers=-1",
+    "cairn.jobs.stop-wait=0s",
+    "cairn.jobs.stop-wait=-1s"
+  })
+  void invalidStuckCapOrStopWaitStopsTheContext(String setting) {
+    runner
+        .withPropertyValues(setting)
         .run(context ->
             assertThat(context)
                 .hasFailed()

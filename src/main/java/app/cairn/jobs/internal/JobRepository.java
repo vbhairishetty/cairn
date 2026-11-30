@@ -147,6 +147,22 @@ public class JobRepository {
         == 1;
   }
 
+  /** Puts a claimed job back in the queue without charging the attempt, for a worker stop. */
+  public boolean release(ClaimedJob job, Instant now) {
+    return jdbc.sql(
+                """
+                update jobs.job
+                set status = 'queued', attempts = attempts - 1, next_run_at = :now,
+                  locked_at = null, locked_by = null, updated_at = :now
+                where id = :id and status = 'running' and locked_by = :workerId
+                  and locked_at = :lockedAt
+                """)
+            .param("now", timestamp(now))
+            .params(fence(job))
+            .update()
+        == 1;
+  }
+
   /** Queues a job that is not running with attempts reset; returns false if none was changed. */
   public boolean requeue(UUID id, Instant now) {
     return jdbc.sql(

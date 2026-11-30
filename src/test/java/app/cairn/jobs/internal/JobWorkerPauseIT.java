@@ -11,7 +11,10 @@ import app.cairn.jobs.JobOutcome;
 import app.cairn.jobs.JobQueue;
 import app.cairn.jobs.JobStatus;
 import app.cairn.jobs.JobType;
+import app.cairn.jobs.JobView;
+import java.time.Clock;
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -39,6 +42,7 @@ class JobWorkerPauseIT {
   @Autowired private JobQueue jobs;
   @Autowired private GatedJobHandler handler;
   @Autowired private JdbcClient jdbc;
+  @Autowired private JobRepository repository;
 
   @BeforeEach
   void cleanQueue() {
@@ -75,6 +79,45 @@ class JobWorkerPauseIT {
 
     await().atMost(WAIT).until(() -> status(b) == JobStatus.DONE);
     assertThat(status(a)).isEqualTo(JobStatus.QUEUED);
+  }
+
+  @Test
+  void stoppingWhileAHandlerRunsLeavesOtherQueuedJobsUntouched() {
+    jobs.pause();
+    JobsProperties shortStop =
+        new JobsProperties(
+            Duration.ofMillis(50),
+            Duration.ofMinutes(10),
+            Duration.ofMinutes(5),
+            2,
+            Duration.ofMillis(200),
+            true);
+    JobWorker own =
+        new JobWorker(
+            repository, List.of(handler), new RetryPolicy(), Clock.systemUTC(), shortStop, "stop");
+    JobScheduler scheduler = new JobScheduler(own, shortStop);
+    handler.close();
+    UUID a = jobs.enqueue(JobType.EXTRACT, UUID.randomUUID());
+    scheduler.start();
+    await().atMost(WAIT).until(() -> handler.calls() == 1);
+    UUID b = jobs.enqueue(JobType.EXTRACT, UUID.randomUUID());
+    UUID c = jobs.enqueue(JobType.EXTRACT, UUID.randomUUID());
+
+    try {
+      scheduler.stop();
+    } finally {
+      handler.open();
+      own.close();
+    }
+
+    assertThat(handler.calls()).isEqualTo(1);
+    assertThat(List.of(a, b, c))
+        .allSatisfy(id -> {
+          JobView view = jobs.status(id).orElseThrow();
+          assertThat(view.status()).isEqualTo(JobStatus.QUEUED);
+          assertThat(view.attempts()).isZero();
+          assertThat(view.lastErrorCode()).isNull();
+        });
   }
 
   @Test
