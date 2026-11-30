@@ -1,0 +1,1273 @@
+{
+  "schema_version": "1",
+  "header": {
+    "insurer": {
+      "value": "Kaiser Foundation Health Plan of Washington",
+      "source": {
+        "page": 1,
+        "text": "All plans offered and underwritten by Kaiser Foundation Health Plan of Washington"
+      }
+    },
+    "plan_name": {
+      "value": "City Of Seattle – Most Standard",
+      "source": {
+        "page": 1,
+        "text": "City Of Seattle – Most Standard"
+      }
+    },
+    "plan_type": {
+      "value": "HMO",
+      "source": {
+        "page": 1,
+        "text": "Coverage for: Individual / Family | Plan Type: HMO"
+      }
+    },
+    "coverage_period": {
+      "start": "2026-01-01",
+      "end": "2026-12-31",
+      "source": {
+        "page": 1,
+        "text": "Coverage Period: 01/01/2026 – 12/31/2026"
+      }
+    }
+  },
+  "limits": [
+    {
+      "kind": "deductible",
+      "tier": "individual",
+      "network": "in_network",
+      "amount": "0.00",
+      "unlimited": false,
+      "source": {
+        "page": 1,
+        "text": "$0"
+      }
+    },
+    {
+      "kind": "deductible",
+      "tier": "family",
+      "network": "in_network",
+      "amount": "0.00",
+      "unlimited": false,
+      "source": {
+        "page": 1,
+        "text": "$0"
+      }
+    },
+    {
+      "kind": "oop_max",
+      "tier": "individual",
+      "network": "in_network",
+      "amount": "2000.00",
+      "unlimited": false,
+      "source": {
+        "page": 1,
+        "text": "$2,000 Individual / $4,000 Family"
+      }
+    },
+    {
+      "kind": "oop_max",
+      "tier": "family",
+      "network": "in_network",
+      "amount": "4000.00",
+      "unlimited": false,
+      "source": {
+        "page": 1,
+        "text": "$2,000 Individual / $4,000 Family"
+      }
+    }
+  ],
+  "cost_rules": [
+    {
+      "service": "primary_care",
+      "network": "in_network",
+      "type": "copay",
+      "copay": "15.00",
+      "coinsurance_rate": null,
+      "deductible_applies": true,
+      "limits_note": null,
+      "source": {
+        "page": 2,
+        "text": "$15 / visit"
+      }
+    },
+    {
+      "service": "primary_care",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": null,
+      "source": {
+        "page": 2,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "specialist",
+      "network": "in_network",
+      "type": "copay",
+      "copay": "15.00",
+      "coinsurance_rate": null,
+      "deductible_applies": true,
+      "limits_note": null,
+      "source": {
+        "page": 2,
+        "text": "$15 / visit"
+      }
+    },
+    {
+      "service": "specialist",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": null,
+      "source": {
+        "page": 2,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "preventive",
+      "network": "in_network",
+      "type": "copay",
+      "copay": "15.00",
+      "coinsurance_rate": null,
+      "deductible_applies": true,
+      "limits_note": {
+        "text": "You may have to pay for services that aren’t preventive. Ask your provider if the services needed are preventive. Then check what your plan will pay for.",
+        "source": {
+          "page": 2,
+          "text": "You may have to pay for services that aren’t preventive. Ask your provider if the services needed are preventive. Then check what your plan will pay for."
+        }
+      },
+      "source": {
+        "page": 2,
+        "text": "$15 / visit"
+      }
+    },
+    {
+      "service": "preventive",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "You may have to pay for services that aren’t preventive. Ask your provider if the services needed are preventive. Then check what your plan will pay for.",
+        "source": {
+          "page": 2,
+          "text": "You may have to pay for services that aren’t preventive. Ask your provider if the services needed are preventive. Then check what your plan will pay for."
+        }
+      },
+      "source": {
+        "page": 2,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "diagnostic_test",
+      "network": "in_network",
+      "type": "free",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": false,
+      "limits_note": null,
+      "source": {
+        "page": 2,
+        "text": "No charge"
+      }
+    },
+    {
+      "service": "diagnostic_test",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": null,
+      "source": {
+        "page": 2,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "imaging",
+      "network": "in_network",
+      "type": "free",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": false,
+      "limits_note": {
+        "text": "Preauthorization required",
+        "source": {
+          "page": 2,
+          "text": "Preauthorization required"
+        }
+      },
+      "source": {
+        "page": 2,
+        "text": "No charge"
+      }
+    },
+    {
+      "service": "imaging",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Preauthorization required",
+        "source": {
+          "page": 2,
+          "text": "Preauthorization required"
+        }
+      },
+      "source": {
+        "page": 2,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "generic_rx",
+      "network": "in_network",
+      "type": "unparsed",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Up to a 90-day supply (retail / mail order). No charge for contraceptives. Subject to formulary guidelines. Does not apply to the out-of-pocket limit.",
+        "source": {
+          "page": 2,
+          "text": "Up to a 90-day supply (retail / mail order). No charge for contraceptives. Subject to formulary guidelines. Does not apply to the out-of-pocket limit."
+        }
+      },
+      "source": {
+        "page": 2,
+        "text": "$15 (retail); $45 (mail order) / prescription"
+      }
+    },
+    {
+      "service": "generic_rx",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Up to a 90-day supply (retail / mail order). No charge for contraceptives. Subject to formulary guidelines. Does not apply to the out-of-pocket limit.",
+        "source": {
+          "page": 2,
+          "text": "Up to a 90-day supply (retail / mail order). No charge for contraceptives. Subject to formulary guidelines. Does not apply to the out-of-pocket limit."
+        }
+      },
+      "source": {
+        "page": 2,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "preferred_brand_rx",
+      "network": "in_network",
+      "type": "unparsed",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Up to a 90-day supply (retail / mail order). Subject to formulary guidelines. Does not apply to the out-of-pocket limit.",
+        "source": {
+          "page": 2,
+          "text": "Up to a 90-day supply (retail / mail order). Subject to formulary guidelines. Does not apply to the out-of-pocket limit."
+        }
+      },
+      "source": {
+        "page": 2,
+        "text": "$30 (retail); $90 (mail order) / prescription"
+      }
+    },
+    {
+      "service": "preferred_brand_rx",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Up to a 90-day supply (retail / mail order). Subject to formulary guidelines. Does not apply to the out-of-pocket limit.",
+        "source": {
+          "page": 2,
+          "text": "Up to a 90-day supply (retail / mail order). Subject to formulary guidelines. Does not apply to the out-of-pocket limit."
+        }
+      },
+      "source": {
+        "page": 2,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "non_preferred_brand_rx",
+      "network": "in_network",
+      "type": "unparsed",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Up to a 90-day supply (retail / mail order). Subject to formulary guidelines , when approved through the exception process..",
+        "source": {
+          "page": 2,
+          "text": "Up to a 90-day supply (retail / mail order). Subject to formulary guidelines , when approved through the exception process.."
+        }
+      },
+      "source": {
+        "page": 2,
+        "text": "Applicable Preferred generic or Preferred brand cost shares apply."
+      }
+    },
+    {
+      "service": "non_preferred_brand_rx",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Up to a 90-day supply (retail / mail order). Subject to formulary guidelines , when approved through the exception process..",
+        "source": {
+          "page": 2,
+          "text": "Up to a 90-day supply (retail / mail order). Subject to formulary guidelines , when approved through the exception process.."
+        }
+      },
+      "source": {
+        "page": 2,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "specialty_rx",
+      "network": "in_network",
+      "type": "unparsed",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Up to a 30-day supply (retail). Subject to formulary guidelines, when approved through the exception process.",
+        "source": {
+          "page": 2,
+          "text": "Up to a 30-day supply (retail). Subject to formulary guidelines, when approved through the exception process."
+        }
+      },
+      "source": {
+        "page": 2,
+        "text": "Applicable Preferred generic or Preferred brand cost shares apply."
+      }
+    },
+    {
+      "service": "specialty_rx",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Up to a 30-day supply (retail). Subject to formulary guidelines, when approved through the exception process.",
+        "source": {
+          "page": 2,
+          "text": "Up to a 30-day supply (retail). Subject to formulary guidelines, when approved through the exception process."
+        }
+      },
+      "source": {
+        "page": 2,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "outpatient_facility",
+      "network": "in_network",
+      "type": "copay",
+      "copay": "15.00",
+      "coinsurance_rate": null,
+      "deductible_applies": true,
+      "limits_note": null,
+      "source": {
+        "page": 2,
+        "text": "$15 / visit"
+      }
+    },
+    {
+      "service": "outpatient_facility",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": null,
+      "source": {
+        "page": 2,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "outpatient_physician",
+      "network": "in_network",
+      "type": "free",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": false,
+      "limits_note": {
+        "text": "Physician/surgeon fees are included in the Facility fee.",
+        "source": {
+          "page": 2,
+          "text": "Physician/surgeon fees are included in the Facility fee."
+        }
+      },
+      "source": {
+        "page": 2,
+        "text": "No charge"
+      }
+    },
+    {
+      "service": "outpatient_physician",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Physician/surgeon fees are included in the Facility fee.",
+        "source": {
+          "page": 2,
+          "text": "Physician/surgeon fees are included in the Facility fee."
+        }
+      },
+      "source": {
+        "page": 2,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "er_facility",
+      "network": "in_network",
+      "type": "copay",
+      "copay": "100.00",
+      "coinsurance_rate": null,
+      "deductible_applies": true,
+      "limits_note": {
+        "text": "You must notify Kaiser Permanente within 24 hours if admitted to a Non-network provider; limited to initial emergency only. Copayment waived if admitted directly to the hospital as an inpatient.",
+        "source": {
+          "page": 2,
+          "text": "You must notify Kaiser Permanente within 24 hours if admitted to a Non-network provider; limited to initial emergency only. Copayment waived if admitted directly to the hospital as an inpatient.",
+          "end_page": 3
+        }
+      },
+      "source": {
+        "page": 2,
+        "text": "$100 / visit"
+      }
+    },
+    {
+      "service": "er_facility",
+      "network": "out_of_network",
+      "type": "copay",
+      "copay": "150.00",
+      "coinsurance_rate": null,
+      "deductible_applies": true,
+      "limits_note": {
+        "text": "You must notify Kaiser Permanente within 24 hours if admitted to a Non-network provider; limited to initial emergency only. Copayment waived if admitted directly to the hospital as an inpatient.",
+        "source": {
+          "page": 2,
+          "text": "You must notify Kaiser Permanente within 24 hours if admitted to a Non-network provider; limited to initial emergency only. Copayment waived if admitted directly to the hospital as an inpatient.",
+          "end_page": 3
+        }
+      },
+      "source": {
+        "page": 2,
+        "text": "$150 / visit"
+      }
+    },
+    {
+      "service": "emergency_transport",
+      "network": "in_network",
+      "type": "coinsurance",
+      "copay": null,
+      "coinsurance_rate": "0.2000",
+      "deductible_applies": true,
+      "limits_note": null,
+      "source": {
+        "page": 3,
+        "text": "20% coinsurance"
+      }
+    },
+    {
+      "service": "emergency_transport",
+      "network": "out_of_network",
+      "type": "coinsurance",
+      "copay": null,
+      "coinsurance_rate": "0.2000",
+      "deductible_applies": true,
+      "limits_note": null,
+      "source": {
+        "page": 3,
+        "text": "20% coinsurance"
+      }
+    },
+    {
+      "service": "urgent_care",
+      "network": "in_network",
+      "type": "copay",
+      "copay": "15.00",
+      "coinsurance_rate": null,
+      "deductible_applies": true,
+      "limits_note": {
+        "text": "Non-network providers covered when temporarily outside the service area.",
+        "source": {
+          "page": 3,
+          "text": "Non-network providers covered when temporarily outside the service area."
+        }
+      },
+      "source": {
+        "page": 3,
+        "text": "$15 / visit"
+      }
+    },
+    {
+      "service": "urgent_care",
+      "network": "out_of_network",
+      "type": "copay",
+      "copay": "150.00",
+      "coinsurance_rate": null,
+      "deductible_applies": true,
+      "limits_note": {
+        "text": "Non-network providers covered when temporarily outside the service area.",
+        "source": {
+          "page": 3,
+          "text": "Non-network providers covered when temporarily outside the service area."
+        }
+      },
+      "source": {
+        "page": 3,
+        "text": "$150 / visit"
+      }
+    },
+    {
+      "service": "hospital_facility",
+      "network": "in_network",
+      "type": "copay",
+      "copay": "200.00",
+      "coinsurance_rate": null,
+      "deductible_applies": true,
+      "limits_note": {
+        "text": "Preauthorization required",
+        "source": {
+          "page": 3,
+          "text": "Preauthorization required"
+        }
+      },
+      "source": {
+        "page": 3,
+        "text": "$200 / admission"
+      }
+    },
+    {
+      "service": "hospital_facility",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Preauthorization required",
+        "source": {
+          "page": 3,
+          "text": "Preauthorization required"
+        }
+      },
+      "source": {
+        "page": 3,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "hospital_physician",
+      "network": "in_network",
+      "type": "free",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": false,
+      "limits_note": {
+        "text": "Physician/surgeon fees are included in the Facility fee. Preauthorization required",
+        "source": {
+          "page": 3,
+          "text": "Physician/surgeon fees are included in the Facility fee. Preauthorization required"
+        }
+      },
+      "source": {
+        "page": 3,
+        "text": "No charge"
+      }
+    },
+    {
+      "service": "hospital_physician",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Physician/surgeon fees are included in the Facility fee. Preauthorization required",
+        "source": {
+          "page": 3,
+          "text": "Physician/surgeon fees are included in the Facility fee. Preauthorization required"
+        }
+      },
+      "source": {
+        "page": 3,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "mental_health_outpatient",
+      "network": "in_network",
+      "type": "copay",
+      "copay": "15.00",
+      "coinsurance_rate": null,
+      "deductible_applies": true,
+      "limits_note": null,
+      "source": {
+        "page": 3,
+        "text": "$15 / visit"
+      }
+    },
+    {
+      "service": "mental_health_outpatient",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": null,
+      "source": {
+        "page": 3,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "mental_health_inpatient",
+      "network": "in_network",
+      "type": "copay",
+      "copay": "200.00",
+      "coinsurance_rate": null,
+      "deductible_applies": true,
+      "limits_note": {
+        "text": "Preauthorization required",
+        "source": {
+          "page": 3,
+          "text": "Preauthorization required"
+        }
+      },
+      "source": {
+        "page": 3,
+        "text": "$200 / admission"
+      }
+    },
+    {
+      "service": "mental_health_inpatient",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Preauthorization required",
+        "source": {
+          "page": 3,
+          "text": "Preauthorization required"
+        }
+      },
+      "source": {
+        "page": 3,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "prenatal_postnatal_office",
+      "network": "in_network",
+      "type": "free",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": false,
+      "limits_note": {
+        "text": "Depending on the type of services, a copayment, coinsurance, or deductible may apply. Maternity care may include tests and services described elsewhere in the SBC (i.e. ultrasound).",
+        "source": {
+          "page": 3,
+          "text": "Depending on the type of services, a copayment, coinsurance, or deductible may apply. Maternity care may include tests and services described elsewhere in the SBC (i.e. ultrasound)."
+        }
+      },
+      "source": {
+        "page": 3,
+        "text": "No charge"
+      }
+    },
+    {
+      "service": "prenatal_postnatal_office",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Depending on the type of services, a copayment, coinsurance, or deductible may apply. Maternity care may include tests and services described elsewhere in the SBC (i.e. ultrasound).",
+        "source": {
+          "page": 3,
+          "text": "Depending on the type of services, a copayment, coinsurance, or deductible may apply. Maternity care may include tests and services described elsewhere in the SBC (i.e. ultrasound)."
+        }
+      },
+      "source": {
+        "page": 3,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "childbirth_professional",
+      "network": "in_network",
+      "type": "free",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": false,
+      "limits_note": {
+        "text": "Professional services are included in the Facility services. You must notify Kaiser Permanente within 24 hours of admission, or as soon thereafter as medically possible.",
+        "source": {
+          "page": 3,
+          "text": "Professional services are included in the Facility services. You must notify Kaiser Permanente within 24 hours of admission, or as soon thereafter as medically possible."
+        }
+      },
+      "source": {
+        "page": 3,
+        "text": "No charge"
+      }
+    },
+    {
+      "service": "childbirth_professional",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Professional services are included in the Facility services. You must notify Kaiser Permanente within 24 hours of admission, or as soon thereafter as medically possible.",
+        "source": {
+          "page": 3,
+          "text": "Professional services are included in the Facility services. You must notify Kaiser Permanente within 24 hours of admission, or as soon thereafter as medically possible."
+        }
+      },
+      "source": {
+        "page": 3,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "childbirth_facility",
+      "network": "in_network",
+      "type": "copay",
+      "copay": "200.00",
+      "coinsurance_rate": null,
+      "deductible_applies": true,
+      "limits_note": {
+        "text": "You must notify Kaiser Permanente within 24 hours of admission, or as soon thereafter as medically possible.",
+        "source": {
+          "page": 3,
+          "text": "You must notify Kaiser Permanente within 24 hours of admission, or as soon thereafter as medically possible."
+        }
+      },
+      "source": {
+        "page": 3,
+        "text": "$200 / admission"
+      }
+    },
+    {
+      "service": "childbirth_facility",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "You must notify Kaiser Permanente within 24 hours of admission, or as soon thereafter as medically possible.",
+        "source": {
+          "page": 3,
+          "text": "You must notify Kaiser Permanente within 24 hours of admission, or as soon thereafter as medically possible."
+        }
+      },
+      "source": {
+        "page": 3,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "home_health",
+      "network": "in_network",
+      "type": "free",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": false,
+      "limits_note": {
+        "text": "Preauthorization required",
+        "source": {
+          "page": 3,
+          "text": "Preauthorization required"
+        }
+      },
+      "source": {
+        "page": 3,
+        "text": "No charge"
+      }
+    },
+    {
+      "service": "home_health",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Preauthorization required",
+        "source": {
+          "page": 3,
+          "text": "Preauthorization required"
+        }
+      },
+      "source": {
+        "page": 3,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "rehabilitation",
+      "network": "in_network",
+      "type": "unparsed",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Combined with Habilitation services: Outpatient: 60 visit limit / year. Inpatient: 60- day limit / year, preauthorization required or will not be covered.",
+        "source": {
+          "page": 3,
+          "text": "Combined with Habilitation services: Outpatient: 60 visit limit / year. Inpatient: 60- day limit / year, preauthorization required or will not be covered."
+        }
+      },
+      "source": {
+        "page": 3,
+        "text": "Outpatient: $15 / visit Inpatient: $200 / admission"
+      }
+    },
+    {
+      "service": "rehabilitation",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Combined with Habilitation services: Outpatient: 60 visit limit / year. Inpatient: 60- day limit / year, preauthorization required or will not be covered.",
+        "source": {
+          "page": 3,
+          "text": "Combined with Habilitation services: Outpatient: 60 visit limit / year. Inpatient: 60- day limit / year, preauthorization required or will not be covered."
+        }
+      },
+      "source": {
+        "page": 3,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "habilitation",
+      "network": "in_network",
+      "type": "unparsed",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Combined with Rehabilitation services: Outpatient: 60 visit limit / year. Inpatient: 60- day limit / year, preauthorization required or will not be covered.",
+        "source": {
+          "page": 3,
+          "text": "Combined with Rehabilitation services: Outpatient: 60 visit limit / year. Inpatient: 60- day limit / year, preauthorization required or will not be covered.",
+          "end_page": 4
+        }
+      },
+      "source": {
+        "page": 3,
+        "text": "Outpatient: $15 / visit Inpatient: $200 / admission"
+      }
+    },
+    {
+      "service": "habilitation",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Combined with Rehabilitation services: Outpatient: 60 visit limit / year. Inpatient: 60- day limit / year, preauthorization required or will not be covered.",
+        "source": {
+          "page": 3,
+          "text": "Combined with Rehabilitation services: Outpatient: 60 visit limit / year. Inpatient: 60- day limit / year, preauthorization required or will not be covered.",
+          "end_page": 4
+        }
+      },
+      "source": {
+        "page": 3,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "skilled_nursing",
+      "network": "in_network",
+      "type": "free",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": false,
+      "limits_note": {
+        "text": "60-day limit / year. Preauthorization required",
+        "source": {
+          "page": 4,
+          "text": "60-day limit / year. Preauthorization required"
+        }
+      },
+      "source": {
+        "page": 4,
+        "text": "No charge"
+      }
+    },
+    {
+      "service": "skilled_nursing",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "60-day limit / year. Preauthorization required",
+        "source": {
+          "page": 4,
+          "text": "60-day limit / year. Preauthorization required"
+        }
+      },
+      "source": {
+        "page": 4,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "durable_medical_equipment",
+      "network": "in_network",
+      "type": "coinsurance",
+      "copay": null,
+      "coinsurance_rate": "0.2000",
+      "deductible_applies": true,
+      "limits_note": {
+        "text": "Orthotics: $500 limit / year. Subject to formulary guidelines. Preauthorization required. Does not apply to the out-of-pocket limit.",
+        "source": {
+          "page": 4,
+          "text": "Orthotics: $500 limit / year. Subject to formulary guidelines. Preauthorization required. Does not apply to the out-of-pocket limit."
+        }
+      },
+      "source": {
+        "page": 4,
+        "text": "20% coinsurance"
+      }
+    },
+    {
+      "service": "durable_medical_equipment",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Orthotics: $500 limit / year. Subject to formulary guidelines. Preauthorization required. Does not apply to the out-of-pocket limit.",
+        "source": {
+          "page": 4,
+          "text": "Orthotics: $500 limit / year. Subject to formulary guidelines. Preauthorization required. Does not apply to the out-of-pocket limit."
+        }
+      },
+      "source": {
+        "page": 4,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "hospice",
+      "network": "in_network",
+      "type": "free",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": false,
+      "limits_note": {
+        "text": "Preauthorization required",
+        "source": {
+          "page": 4,
+          "text": "Preauthorization required"
+        }
+      },
+      "source": {
+        "page": 4,
+        "text": "No charge"
+      }
+    },
+    {
+      "service": "hospice",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Preauthorization required",
+        "source": {
+          "page": 4,
+          "text": "Preauthorization required"
+        }
+      },
+      "source": {
+        "page": 4,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "child_eye_exam",
+      "network": "in_network",
+      "type": "unparsed",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Limited to 1 exam / 12 months",
+        "source": {
+          "page": 4,
+          "text": "Limited to 1 exam / 12 months"
+        }
+      },
+      "source": {
+        "page": 4,
+        "text": "$15 / visit for refractive exam"
+      }
+    },
+    {
+      "service": "child_eye_exam",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Limited to 1 exam / 12 months",
+        "source": {
+          "page": 4,
+          "text": "Limited to 1 exam / 12 months"
+        }
+      },
+      "source": {
+        "page": 4,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "child_glasses",
+      "network": "in_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": null,
+      "source": {
+        "page": 4,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "child_glasses",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": null,
+      "source": {
+        "page": 4,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "child_dental_checkup",
+      "network": "in_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": null,
+      "source": {
+        "page": 4,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "child_dental_checkup",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": null,
+      "source": {
+        "page": 4,
+        "text": "Not covered"
+      }
+    }
+  ],
+  "not_printed": [
+    {
+      "service": "er_physician",
+      "reason": "The SBC prints a single \"Emergency room care\" row, mapped to er_facility (director, 2026-11-30)."
+    }
+  ],
+  "coverage_examples": [
+    {
+      "scenario": "having_baby",
+      "printed_total_example_cost": {
+        "value": "12700.00",
+        "source": {
+          "page": 6,
+          "text": "$12,700"
+        }
+      },
+      "printed_deductible": {
+        "value": "0.00",
+        "source": {
+          "page": 6,
+          "text": "$0"
+        }
+      },
+      "printed_copays": {
+        "value": "500.00",
+        "source": {
+          "page": 6,
+          "text": "$500"
+        }
+      },
+      "printed_coinsurance": {
+        "value": "0.00",
+        "source": {
+          "page": 6,
+          "text": "$0"
+        }
+      },
+      "printed_not_covered": {
+        "value": "20.00",
+        "source": {
+          "page": 6,
+          "text": "$20"
+        }
+      },
+      "printed_total": {
+        "value": "520.00",
+        "source": {
+          "page": 6,
+          "text": "$520"
+        }
+      }
+    },
+    {
+      "scenario": "managing_diabetes",
+      "printed_total_example_cost": {
+        "value": "5600.00",
+        "source": {
+          "page": 6,
+          "text": "$5,600"
+        }
+      },
+      "printed_deductible": {
+        "value": "0.00",
+        "source": {
+          "page": 6,
+          "text": "$0"
+        }
+      },
+      "printed_copays": {
+        "value": "1100.00",
+        "source": {
+          "page": 6,
+          "text": "$1,100"
+        }
+      },
+      "printed_coinsurance": {
+        "value": "0.00",
+        "source": {
+          "page": 6,
+          "text": "$0"
+        }
+      },
+      "printed_not_covered": {
+        "value": "0.00",
+        "source": {
+          "page": 6,
+          "text": "$0"
+        }
+      },
+      "printed_total": {
+        "value": "1100.00",
+        "source": {
+          "page": 6,
+          "text": "$1,100"
+        }
+      }
+    },
+    {
+      "scenario": "simple_fracture",
+      "printed_total_example_cost": {
+        "value": "2800.00",
+        "source": {
+          "page": 6,
+          "text": "$2,800"
+        }
+      },
+      "printed_deductible": {
+        "value": "0.00",
+        "source": {
+          "page": 6,
+          "text": "$0"
+        }
+      },
+      "printed_copays": {
+        "value": "200.00",
+        "source": {
+          "page": 6,
+          "text": "$200"
+        }
+      },
+      "printed_coinsurance": {
+        "value": "200.00",
+        "source": {
+          "page": 6,
+          "text": "$200"
+        }
+      },
+      "printed_not_covered": {
+        "value": "0.00",
+        "source": {
+          "page": 6,
+          "text": "$0"
+        }
+      },
+      "printed_total": {
+        "value": "400.00",
+        "source": {
+          "page": 6,
+          "text": "$400"
+        }
+      }
+    }
+  ]
+}

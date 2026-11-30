@@ -1,0 +1,191 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cairn.app/schema/cairn-plan-v1.json",
+  "title": "Cairn plan format, version 1",
+  "description": "A normalized health plan as Cairn extracts it from a Summary of Benefits and Coverage (design sections 3 and 5). Every value carries the page and the exact cell text it came from. Cell text is copied from the PDF with line breaks joined by single spaces and runs of whitespace collapsed to one space; nothing else is changed. Money is a decimal string with exactly two places, and rates have exactly four places. Changing this format requires a new version number.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "header", "limits", "cost_rules", "coverage_examples"],
+  "properties": {
+    "schema_version": { "const": "1" },
+    "header": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["insurer", "plan_name", "plan_type", "coverage_period"],
+      "properties": {
+        "insurer": { "$ref": "#/$defs/sourced_text" },
+        "plan_name": { "$ref": "#/$defs/sourced_text" },
+        "plan_type": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value", "source"],
+          "properties": {
+            "value": { "enum": ["HMO", "PPO", "EPO", "POS", "HDHP", "other"] },
+            "source": { "$ref": "#/$defs/source" }
+          }
+        },
+        "coverage_period": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["start", "end", "source"],
+          "properties": {
+            "start": { "type": "string", "format": "date" },
+            "end": { "type": "string", "format": "date" },
+            "source": { "$ref": "#/$defs/source" }
+          }
+        }
+      }
+    },
+    "limits": {
+      "description": "Deductible and out-of-pocket maximum per tier and network. When the SBC states no limit, unlimited is true and amount is null.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "tier", "network", "amount", "unlimited", "source"],
+        "properties": {
+          "kind": { "enum": ["deductible", "oop_max"] },
+          "tier": { "enum": ["individual", "family"] },
+          "network": { "$ref": "#/$defs/network" },
+          "amount": { "oneOf": [{ "$ref": "#/$defs/money" }, { "type": "null" }] },
+          "unlimited": { "type": "boolean" },
+          "source": { "$ref": "#/$defs/source" }
+        },
+        "if": { "properties": { "unlimited": { "const": true } } },
+        "then": { "properties": { "amount": { "type": "null" } } },
+        "else": { "properties": { "amount": { "$ref": "#/$defs/money" } } }
+      }
+    },
+    "cost_rules": {
+      "description": "One rule per service row and network column, typed by the cost-sharing grammar in design section 3. A cell the grammar does not cover is type unparsed with its raw text in source.text, never mapped to a guess.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["service", "network", "type", "copay", "coinsurance_rate", "deductible_applies", "limits_note", "source"],
+        "properties": {
+          "service": { "$ref": "#/$defs/service" },
+          "network": { "$ref": "#/$defs/network" },
+          "type": { "enum": ["copay", "coinsurance", "copay_plus_coinsurance", "free", "not_covered", "unparsed"] },
+          "copay": { "oneOf": [{ "$ref": "#/$defs/money" }, { "type": "null" }] },
+          "coinsurance_rate": { "oneOf": [{ "$ref": "#/$defs/rate" }, { "type": "null" }] },
+          "deductible_applies": { "type": ["boolean", "null"] },
+          "limits_note": {
+            "oneOf": [
+              { "type": "null" },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["text", "source"],
+                "properties": {
+                  "text": { "type": "string", "minLength": 1 },
+                  "source": { "$ref": "#/$defs/source" }
+                }
+              }
+            ]
+          },
+          "source": { "$ref": "#/$defs/source" }
+        },
+        "allOf": [
+          {
+            "if": { "properties": { "type": { "const": "copay" } } },
+            "then": { "properties": { "copay": { "$ref": "#/$defs/money" }, "coinsurance_rate": { "type": "null" }, "deductible_applies": { "type": "boolean" } } }
+          },
+          {
+            "if": { "properties": { "type": { "const": "coinsurance" } } },
+            "then": { "properties": { "copay": { "type": "null" }, "coinsurance_rate": { "$ref": "#/$defs/rate" }, "deductible_applies": { "type": "boolean" } } }
+          },
+          {
+            "if": { "properties": { "type": { "const": "copay_plus_coinsurance" } } },
+            "then": { "properties": { "copay": { "$ref": "#/$defs/money" }, "coinsurance_rate": { "$ref": "#/$defs/rate" }, "deductible_applies": { "type": "boolean" } } }
+          },
+          {
+            "if": { "properties": { "type": { "const": "free" } } },
+            "then": { "properties": { "copay": { "type": "null" }, "coinsurance_rate": { "type": "null" }, "deductible_applies": { "type": "boolean" } } }
+          },
+          {
+            "if": { "properties": { "type": { "enum": ["not_covered", "unparsed"] } } },
+            "then": { "properties": { "copay": { "type": "null" }, "coinsurance_rate": { "type": "null" }, "deductible_applies": { "type": "null" } } }
+          }
+        ]
+      }
+    },
+    "not_printed": {
+      "description": "Service rows of the Cairn service list that the SBC does not print, with the reason. Absence is stated, not guessed.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["service", "reason"],
+        "properties": {
+          "service": { "$ref": "#/$defs/service" },
+          "reason": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "coverage_examples": {
+      "description": "The amounts the SBC prints for each coverage example.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["scenario", "printed_total_example_cost", "printed_deductible", "printed_copays", "printed_coinsurance", "printed_not_covered", "printed_total"],
+        "properties": {
+          "scenario": { "enum": ["having_baby", "managing_diabetes", "simple_fracture"] },
+          "printed_total_example_cost": { "$ref": "#/$defs/sourced_money" },
+          "printed_deductible": { "$ref": "#/$defs/sourced_money" },
+          "printed_copays": { "$ref": "#/$defs/sourced_money" },
+          "printed_coinsurance": { "$ref": "#/$defs/sourced_money" },
+          "printed_not_covered": { "$ref": "#/$defs/sourced_money" },
+          "printed_total": { "$ref": "#/$defs/sourced_money" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "money": { "type": "string", "pattern": "^-?(0|[1-9][0-9]{0,9})\\.[0-9]{2}$" },
+    "rate": { "type": "string", "pattern": "^(0\\.[0-9]{4}|1\\.0000)$" },
+    "network": { "enum": ["in_network", "preferred", "out_of_network"] },
+    "service": {
+      "enum": [
+        "primary_care", "specialist", "preventive", "diagnostic_test", "imaging",
+        "generic_rx", "preferred_brand_rx", "non_preferred_brand_rx", "specialty_rx",
+        "outpatient_facility", "outpatient_physician", "er_facility", "er_physician",
+        "emergency_transport", "urgent_care", "hospital_facility", "hospital_physician",
+        "mental_health_outpatient", "mental_health_inpatient", "prenatal_postnatal_office",
+        "childbirth_professional", "childbirth_facility", "home_health", "rehabilitation",
+        "habilitation", "skilled_nursing", "durable_medical_equipment", "hospice",
+        "child_eye_exam", "child_glasses", "child_dental_checkup",
+        "dental_preventive", "dental_basic", "dental_major", "vision_exam", "vision_lenses"
+      ]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["page", "text"],
+      "properties": {
+        "page": { "type": "integer", "minimum": 1 },
+        "end_page": { "type": "integer", "minimum": 1, "description": "Set only when the cell continues onto a later page." },
+        "text": { "type": "string", "minLength": 1 }
+      }
+    },
+    "sourced_text": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "source"],
+      "properties": {
+        "value": { "type": "string", "minLength": 1 },
+        "source": { "$ref": "#/$defs/source" }
+      }
+    },
+    "sourced_money": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "source"],
+      "properties": {
+        "value": { "$ref": "#/$defs/money" },
+        "source": { "$ref": "#/$defs/source" }
+      }
+    }
+  }
+}
