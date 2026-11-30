@@ -105,7 +105,9 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
   `end_page` not before `page`, and non-empty `cost_rules` and `coverage_examples` (review R4).
 - First golden test card (T-006 security note): golden tests must fail, not skip, when `pdf/`
   is empty, CI must run `scripts/fixtures/fetch-sbc-fixtures.sh` (a new, hash-pinned CI
-  download), and add the TM-17 guard that no PDF is tracked.
+  download), and add the TM-17 guard that no PDF is tracked, matched case-insensitively
+  (`git ls-files ':(icase)*.pdf'`), because macOS `core.ignorecase` hides mixed-case names
+  such as `x.Pdf` that `.gitignore` misses on Linux (T-006 review N2).
 - Rules loader card (T-007 security review, proposed TM-09a): parse rules YAML safely into typed
   records (SafeConstructor or Jackson YAML, no tags, no aliases, code-point limit, unknown
   fields rejected); amounts must be quoted strings parsed to `BigDecimal`; dates as `LocalDate`;
