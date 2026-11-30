@@ -22,6 +22,7 @@
 ## Pull requests
 
 - One task per pull request. Title follows the commit convention.
+- Every feature pull request updates its row in the README Progress table.
 - The description is produced by `/pr-summary`. It is written as a senior engineer would for
   a teammate: short and plain, in the author's voice, never addressing the reader as "you".
 - It contains only what helps decide whether to merge, in these sections and only when they

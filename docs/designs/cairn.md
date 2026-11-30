@@ -70,7 +70,7 @@ Version 1 serves every employee with an employer plan, and adds a dedicated path
 Items marked *(director check)* are confirmed by the director, not by an automated test. Items marked *(if not cut)* depend on a feature in the cut list (section 13); if the feature is cut, the item is dropped and the release notes say so.
 
 - [ ] *(director check)* This design passed the Elephant-Goldfish review (fresh reviewer agents, section 10) and the director approved it before coding started.
-- [ ] A fresh clone starts with `cp .env.example .env`, setting `CAIRN_DB_PASSWORD`, and then `docker compose up` (end-to-end smoke test in CI, on Linux), and *(director check)* on an M1 Mac with 8 GB of RAM, with Ollama off, `docker stats` in the 4 GB Colima VM shows under 1.5 GB used in total after the demo flow.
+- [ ] A fresh clone starts with `cp .env.example .env`, setting `CAIRN_DB_PASSWORD`, and then `docker compose up` (end-to-end smoke test in CI, on Linux), and *(director check)* on an M1 Mac with 8 GB of RAM, `docker stats` in the 4 GB Colima VM shows under 1.5 GB used in total after the demo flow.
 - [ ] SBCs from at least 3 different insurers extract correctly: for each golden fixture, every field in its hand-checked golden JSON (limits, cost rules for every service row and network, coverage-example totals) matches exactly. Golden fixtures are chosen or the grammar is extended so that every row used by a coverage example parses; a golden fixture has no review items on those rows.
 - [ ] For every golden SBC, each of its coverage examples simulated by Cairn, after CMS's rounding and caps, matches every printed amount, with status `match`. A `near_match` passes only when its cause is a documented CMS rounding edge (section 6). An `unmappable` or `mismatch` result on a golden SBC fails this item; it is fixed, never waived.
 - [ ] Every money value in the API and dashboard carries a `SourceRef` (section 4): a document cell (page and text), a value the user entered, a labeled price assumption with its source, or a computed value whose breakdown lines each carry one. An API test checks that every money value in a comparison response has a non-empty `SourceRef`.
@@ -202,12 +202,12 @@ Allowed dependencies between modules are listed in `.claude/rules/architecture.m
 | GitHub Actions + GHCR | CI on every pull request, the weekly Rule Watcher, and a Docker image on each release tag |
 | Docker Compose on Colima | One command to run everything, lighter than Docker Desktop on 8 GB |
 | Mailpit (stretch only) | A local test mail server for the email reminder stretch goal; started only under a compose profile |
-| Ollama: a small chat model (1B to 3B) and a small embedding model, off by default | Free, local and private; runs natively on the M1 |
+| Ollama: a small chat model (1B to 3B) and a small embedding model, planned for Ask Cairn after v0.1.0 (cut from v0.1.0, Nov 30) | Free, local and private; runs natively on the M1 |
 | Claude Code + the Elephant-Goldfish Model plugin + `/security-review` | Design drafting and fresh-context reviews before code, bounded coding tasks you review, and an AI security pass on every change (sections 10 and 11) |
 
 Redis was removed from v1 (ADR 0001): the engine is fast, and the `estimate` table already keeps results.
 
-**Memory budget (approximate):** inside the Colima VM (capped at 4 GB): Postgres with pgvector 0.3 GB, the app 0.5 to 1 GB, Mailpit 0.05 GB only if the email stretch ships. Outside the VM, natively on macOS: Ollama with a 3B chat model and a small embedding model, about 3 GB, optional and off by default. Under 1.5 GB in the VM; under 5 GB for the whole machine with everything on.
+**Memory budget (approximate):** inside the Colima VM (capped at 4 GB): Postgres with pgvector 0.3 GB, the app 0.5 to 1 GB, Mailpit 0.05 GB only if the email stretch ships. Nothing runs outside the VM in v0.1.0. After v0.1.0, Ask Cairn would add Ollama natively on macOS with a 3B chat model and a small embedding model, about 3 GB, optional and off by default. Under 1.5 GB in the VM.
 
 ## 5. Data model
 
@@ -460,7 +460,7 @@ Privacy is the first design constraint: nothing about the user leaves their mach
 
 - Self-hosted only, single user, no login. The app binds to `127.0.0.1` when run directly. Inside its container it must bind to `0.0.0.0`, which is an explicit setting that logs a startup warning. Docker Compose publishes every port only on the loopback address (`127.0.0.1:8080:8080`, and the same for Postgres), and a test checks the compose file.
 - Requests whose `Host` header is not `localhost`, `127.0.0.1` or `[::1]` (with any port) are rejected, which blocks DNS-rebinding attacks from other websites. CSRF protection applies to every state-changing request, including the JSON API: the token travels in a cookie and must be echoed in the `X-XSRF-TOKEN` header. The dashboard's JavaScript and Swagger UI send it automatically; curl users fetch it from `GET /api/v1/csrf`.
-- The app makes no outbound calls. The only exceptions, none of which carry user data: a local Ollama on `localhost` (optional), and downloading the Docker image and Ollama models during setup. The Rule Watcher runs in GitHub Actions, not in the app.
+- The app makes no outbound calls in v0.1.0. The only download, which carries no user data, is the Docker image during setup. Ask Cairn, planned after v0.1.0, would add one exception: a local Ollama on `localhost`, off by default. The Rule Watcher runs in GitHub Actions, not in the app.
 - Data minimization: an age band instead of a birth date. No names, sex, member IDs, email addresses or medical history are stored. The optional visa category only turns on the OPT path.
 - Logs never contain document text or personal values, and a test fails if they do. Events and job errors carry IDs and codes only.
 - Uploads: at most 10 MB and 50 pages, PDF magic bytes and content type checked, parsing under a 30-second timeout per document, files stored under generated names in the configured data directory.
@@ -700,7 +700,7 @@ The biggest risk is extraction quality across insurers on Day 3; the plan protec
 | Reconciliation does not match the printed fields | Medium | Investigate per scenario; document known simplifications; never hide the mismatch |
 | The CMS coverage-example claim data cannot be found or cited | Medium | Found out on Day 1 in the golden JSON task; the director decides how to proceed |
 | Rules go out of date | Medium | `verified_on` dates, a 90-day review flag, and sources shown next to every rule |
-| Memory pressure on 8 GB | Medium | Colima VM capped at 4 GB; Ollama off by default |
+| Memory pressure on 8 GB | Medium | Colima VM capped at 4 GB; no Ollama in v0.1.0 |
 | Falling behind | Medium | Slip triggers and the cut list below |
 
 **Known limitations (shown in the README)**

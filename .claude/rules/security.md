@@ -45,7 +45,8 @@ inserted into SQL, HTML, shell commands or prompts without the controls below.
 
 ## Outbound network
 
-- The application makes no outbound calls in v1 except to a local Ollama on `localhost`.
+- The application makes no outbound calls in v0.1.0. Ask Cairn, planned after v0.1.0, would add
+  one exception: a local Ollama on `localhost`.
 - The Rule Watcher (GitHub Actions) fetches only URLs on the allowlist in
   `.github/rule-watcher/allowlist.txt`, over HTTPS, with a timeout and size limit, and never
   follows redirects to other hosts.
