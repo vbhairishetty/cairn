@@ -4,6 +4,16 @@ spring:
     log-startup-info: false
   application:
     name: cairn
+  autoconfigure:
+    # Single user, no login: no in-memory user and no generated password (design section 8).
+    exclude:
+      - org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+  servlet:
+    multipart:
+      # Tomcat stops reading a file part past this size and the request gets a 413.
+      max-file-size: ${cairn.documents.max-bytes}
+      # Room for the kind field and multipart headers on top of the file.
+      max-request-size: 11MB
   datasource:
     url: ${CAIRN_DB_URL:jdbc:postgresql://127.0.0.1:5432/cairn}
     username: ${CAIRN_DB_USER:cairn}
@@ -23,12 +33,23 @@ server:
   # Local only by default (security rules); T-014 adds the startup check and tests.
   address: 127.0.0.1
 
+cairn:
+  documents:
+    # Must exist and be writable, or the app does not start.
+    data-dir: ${CAIRN_DATA_DIR:./data}
+    max-bytes: 10MB
+    max-pages: 50
+    parse-timeout: 30s
+
 logging:
   level:
     # This resolver logs a WARN that echoes the client's path value (T-013 security S3). The
     # response body is unchanged. Lower this once T-014's MethodArgumentTypeMismatchException
     # handler takes over that case.
     org.springframework.web.servlet.mvc.support.DefaultHandlerExceptionResolver: ERROR
+    # Parser warnings can quote bytes from the document (TM-08).
+    org.apache.pdfbox: OFF
+    org.apache.fontbox: OFF
   structured:
     format:
       console: logstash
