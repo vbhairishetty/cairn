@@ -14,7 +14,7 @@ cards (DRAFT to READY) in `/plan-day`.
 | T-003 | `docker-compose.yml` (Postgres with pgvector, ports on `127.0.0.1` only) and first Flyway migration | sde1-implementer (medium risk: TM-07, credentials) | DONE (PR #14) | T-001 |
 | T-004 | CI workflow: build, gates, CodeQL, dependency review; Dependabot config; jqwik behavioral check | sde1-implementer | DONE (PR #7) | T-001, T-009 |
 | T-005 | `common.Money` and `SourceRef` value types with property tests | sde2-implementer | DONE (PR #16) | T-002 |
-| T-006 | Golden JSON for the first SBC fixture and `cairn-plan-v1.json` schema, checked by hand | orchestrator | IN_PROGRESS | - |
+| T-006 | Golden JSON for the first SBC fixture and `cairn-plan-v1.json` schema, checked by hand | orchestrator | IN_REVIEW | - |
 | T-007 | Find and cite the CMS coverage-example claim data; draft `sbc-coverage-examples.yaml` | orchestrator | DONE (PR #6) | - |
 | T-008 | README and Apache-2.0 license | junior-implementer | DONE (PR #3) | T-001 |
 | T-009 | Remove jqwik, ban it in the build, reword rule 5 | sde1-implementer | DONE (PR #4) | T-001 |
@@ -108,6 +108,8 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
   download), and add the TM-17 guard that no PDF is tracked, matched case-insensitively
   (`git ls-files ':(icase)*.pdf'`), because macOS `core.ignorecase` hides mixed-case names
   such as `x.Pdf` that `.gitignore` misses on Linux (T-006 review N2).
+  Also report a non-200 response from the fetch script clearly (`--write-out '%{http_code}'`):
+  a 3xx now fails closed but shows up as a SHA-256 mismatch on an empty body (T-006 security N1).
 - Rules loader card (T-007 security review, proposed TM-09a): parse rules YAML safely into typed
   records (SafeConstructor or Jackson YAML, no tags, no aliases, code-point limit, unknown
   fields rejected); amounts must be quoted strings parsed to `BigDecimal`; dates as `LocalDate`;
