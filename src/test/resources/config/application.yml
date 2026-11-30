@@ -1,0 +1,6 @@
+# Merged over src/main/resources/application.yml in tests.
+logging:
+  level:
+    # These two log the Docker socket path, which can sit under the user's home directory (TM-08).
+    org.testcontainers.dockerclient.DockerClientProviderStrategy: WARN
+    org.testcontainers.DockerClientFactory: WARN

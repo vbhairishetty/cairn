@@ -1,4 +1,7 @@
 spring:
+  main:
+    # The startup line writes the OS user name and working directory.
+    log-startup-info: false
   application:
     name: cairn
   datasource:
@@ -19,3 +22,18 @@ spring:
 server:
   # Local only by default (security rules); T-014 adds the startup check and tests.
   address: 127.0.0.1
+
+logging:
+  level:
+    # This resolver logs a WARN that echoes the client's path value (T-013 security S3). The
+    # response body is unchanged. Lower this once T-014's MethodArgumentTypeMismatchException
+    # handler takes over that case.
+    org.springframework.web.servlet.mvc.support.DefaultHandlerExceptionResolver: ERROR
+  structured:
+    format:
+      console: logstash
+      file: logstash
+    json:
+      customizer: app.cairn.web.internal.logging.ScrubbingJsonCustomizer
+      stacktrace:
+        printer: app.cairn.web.internal.logging.ScrubbingStackTracePrinter

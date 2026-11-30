@@ -71,6 +71,9 @@ Style), so these rules cover what a formatter cannot check.
   `durationMs`.
 - Never log document text, plan values tied to a person, profile data, file names supplied
   by the user, or exception messages that may contain them.
+- Quote free text in log messages; never log `getMessage()` or concatenate an exception. The
+  log scrubber is only a fallback and recognizes document text only when it is quoted
+  (director, 2026-11-30).
 - Levels: `ERROR` needs action, `WARN` is unexpected but handled, `INFO` is a lifecycle event,
   `DEBUG` is for development only.
 
