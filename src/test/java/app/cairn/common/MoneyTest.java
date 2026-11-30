@@ -251,6 +251,73 @@ class MoneyTest {
   }
 
   @ParameterizedTest
+  @CsvSource({
+    "1.00000000000000000000, 1.00",
+    "-0.00000000000000000000, 0.00",
+    "12.34000000000000000000, 12.34"
+  })
+  void scaleUpToTwentyIsAcceptedWhenTheExtraDigitsAreZero(String amount, String expected) {
+    Money money = Money.of(new BigDecimal(amount));
+
+    assertThat(money).isEqualTo(Money.of(expected));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"1.000000000000000000000", "0.000000000000000000000"})
+  void scaleAboveTwentyIsRejectedEvenWhenTheExtraDigitsAreZero(String amount) {
+    BigDecimal value = new BigDecimal(amount);
+
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> Money.of(value))
+        .withMessageContaining("20 decimal places");
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "0.2000000000, 2.00",
+    "-0.5000000000, -5.00",
+    "9999.9999999999, 100000.00",
+    "-9999, -99990.00"
+  })
+  void rateWithinTenDecimalsAndFourIntegerDigitsIsAccepted(String rate, String expected) {
+    Money product = Money.of("10.00").times(new BigDecimal(rate));
+
+    assertThat(product).isEqualTo(Money.of(expected));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"0.20000000000", "10000", "-10000", "10000.5"})
+  void rateBeyondTenDecimalsOrFourIntegerDigitsIsRejected(String rate) {
+    Money money = Money.of("10.00");
+    BigDecimal value = new BigDecimal(rate);
+
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> money.times(value))
+        .withMessageContaining("rate");
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "-1234567890.00000000000000000000, -1234567890.00",
+    "00000000000000000000000000001.00, 1.00"
+  })
+  void textOfThirtyTwoCharactersIsAccepted(String text, String expected) {
+    Money money = Money.of(text);
+
+    assertThat(text).hasSize(32);
+    assertThat(money).isEqualTo(Money.of(expected));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"000000000000000000000000000001.00", "-1234567890.000000000000000000000"})
+  void textOfThirtyThreeCharactersIsRejected(String text) {
+    assertThat(text).hasSize(33);
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> Money.of(text))
+        .withMessageContaining("32 characters");
+  }
+
+  @ParameterizedTest
   @ValueSource(strings = {"9999999999.99", "-9999999999.99", "0.00", "1234567890"})
   void amountsWithinTenIntegerDigitsAreAccepted(String amount) {
     Money money = Money.of(amount);
