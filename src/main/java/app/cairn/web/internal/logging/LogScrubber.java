@@ -6,6 +6,12 @@ import java.util.regex.Pattern;
 /**
  * Last line of defense against values reaching the logs (TM-08). Code must not log money, source
  * records or document text in the first place; this replaces what slips through.
+ *
+ * <p>Limits: it recognizes only dollar amounts (including the fullwidth and small dollar signs),
+ * the print forms of {@code Money} and {@code SourceRef}, and free text longer than 20 characters
+ * inside double, single or smart quotes. Unquoted text, amounts such as {@code 1500 USD} or {@code
+ * EUR 40}, and text with an apostrophe inside single quotes pass through. So the convention is:
+ * quote free text in log messages, and never log {@code getMessage()} or concatenate an exception.
  */
 final class LogScrubber {
 
@@ -18,11 +24,13 @@ final class LogScrubber {
           "Assumption[", "[source]",
           "Computed[", "[source]");
 
-  private static final Pattern AMOUNT = Pattern.compile("-?\\$\\s?\\d[\\d,]*(?:\\.\\d+)?");
+  private static final Pattern AMOUNT =
+      Pattern.compile("-?[$\\uFF04\\uFE69]\\s?\\d[\\d,]*(?:\\.\\d+)?");
 
   // Quoted text longer than 20 characters is treated as document text. Single quotes must not
   // touch a letter, so apostrophes in prose are left alone.
-  private static final Pattern LONG_DOUBLE_QUOTED = Pattern.compile("\"[^\"\\n]{21,}\"");
+  private static final Pattern LONG_DOUBLE_QUOTED =
+      Pattern.compile("[\"\u201c][^\"\u201c\u201d\\n]{21,}[\"\u201d]");
   private static final Pattern LONG_SINGLE_QUOTED =
       Pattern.compile("(?<![\\p{L}\\p{N}])'[^'\\n]{21,}'(?![\\p{L}\\p{N}])");
 

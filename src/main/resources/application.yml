@@ -1,4 +1,7 @@
 spring:
+  main:
+    # The startup line writes the OS user name and working directory.
+    log-startup-info: false
   application:
     name: cairn
   datasource:
@@ -22,14 +25,14 @@ server:
 
 logging:
   level:
-    # These resolvers log a WARN that echoes the client's request values (T-013 security S3).
-    # The response body is unchanged; error bodies belong to T-014.
+    # This resolver logs a WARN that echoes the client's path value (T-013 security S3). The
+    # response body is unchanged. Lower this once T-014's MethodArgumentTypeMismatchException
+    # handler takes over that case.
     org.springframework.web.servlet.mvc.support.DefaultHandlerExceptionResolver: ERROR
-    org.springframework.web.servlet.mvc.annotation.ResponseStatusExceptionResolver: ERROR
-    org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver: ERROR
   structured:
     format:
       console: logstash
+      file: logstash
     json:
       customizer: app.cairn.web.internal.logging.ScrubbingJsonCustomizer
       stacktrace:

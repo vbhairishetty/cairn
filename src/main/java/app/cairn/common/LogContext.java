@@ -13,21 +13,36 @@ public final class LogContext implements AutoCloseable {
   public static final String JOB_ID = "jobId";
   public static final String DOCUMENT_ID = "documentId";
 
-  private LogContext() {}
+  private final String previousJobId;
+  private final String previousDocumentId;
+
+  private LogContext(String previousJobId, String previousDocumentId) {
+    this.previousJobId = previousJobId;
+    this.previousDocumentId = previousDocumentId;
+  }
 
   /** Sets the {@code jobId} and {@code documentId} log keys until the returned context closes. */
   public static LogContext forJob(UUID jobId, UUID documentId) {
     Objects.requireNonNull(jobId, "jobId must not be null");
     Objects.requireNonNull(documentId, "documentId must not be null");
+    LogContext context = new LogContext(MDC.get(JOB_ID), MDC.get(DOCUMENT_ID));
     MDC.put(JOB_ID, jobId.toString());
     MDC.put(DOCUMENT_ID, documentId.toString());
-    return new LogContext();
+    return context;
   }
 
-  /** Removes both keys. */
+  /** Restores the values from before this context, or removes the keys when there were none. */
   @Override
   public void close() {
-    MDC.remove(JOB_ID);
-    MDC.remove(DOCUMENT_ID);
+    restore(JOB_ID, previousJobId);
+    restore(DOCUMENT_ID, previousDocumentId);
+  }
+
+  private static void restore(String key, String previous) {
+    if (previous == null) {
+      MDC.remove(key);
+    } else {
+      MDC.put(key, previous);
+    }
   }
 }

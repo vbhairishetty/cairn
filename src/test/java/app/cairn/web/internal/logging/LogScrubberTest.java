@@ -57,7 +57,28 @@ class LogScrubberTest {
             "ids and codes are kept",
             "job done jobId=00000000-0000-0000-0000-000000000001 code=needs_ocr attempts=3",
             "job done jobId=00000000-0000-0000-0000-000000000001 code=needs_ocr attempts=3"),
-        Arguments.of("empty text", "", ""));
+        Arguments.of("empty text", "", ""),
+        Arguments.of(
+            "smart quoted long text",
+            "cell \u201c" + LONG_TEXT + "\u201d failed",
+            "cell [text] failed"),
+        Arguments.of(
+            "smart quoted short text is kept",
+            "state \u201cqueued\u201d",
+            "state \u201cqueued\u201d"),
+        Arguments.of("fullwidth dollar sign", "paid \uFF041,500.00 now", "paid [amount] now"),
+        Arguments.of("small dollar sign", "paid \uFE6912,700 now", "paid [amount] now"),
+        // Known limits. These pass through and are why code must quote free text and never log it.
+        Arguments.of(
+            "unquoted text passes through",
+            "cell " + LONG_TEXT + " failed",
+            "cell " + LONG_TEXT + " failed"),
+        Arguments.of("amount with USD suffix passes through", "paid 1500 USD", "paid 1500 USD"),
+        Arguments.of("amount with EUR prefix passes through", "paid EUR 40.50", "paid EUR 40.50"),
+        Arguments.of(
+            "apostrophe inside single quotes passes through",
+            "cell 'the plan's long document text here' failed",
+            "cell 'the plan's long document text here' failed"));
   }
 
   @ParameterizedTest(name = "{0}")

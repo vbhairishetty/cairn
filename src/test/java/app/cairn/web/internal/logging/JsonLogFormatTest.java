@@ -3,6 +3,8 @@ package app.cairn.web.internal.logging;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import app.cairn.common.LogContext;
+import app.cairn.common.Money;
+import app.cairn.common.SourceRef;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -29,12 +31,15 @@ class JsonLogFormatTest {
   private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
   private LoggerContext context;
   private Logger logger;
+  private MockEnvironment environment;
+  private java.util.Properties yamlProperties;
 
   @BeforeEach
   void setUp() {
     YamlPropertiesFactoryBean yaml = new YamlPropertiesFactoryBean();
     yaml.setResources(new ClassPathResource("application.yml"));
-    MockEnvironment environment = new MockEnvironment();
+    environment = new MockEnvironment();
+    yamlProperties = yaml.getObject();
     yaml.getObject()
         .forEach((key, value) -> {
           if (key.toString().startsWith("logging.structured.")) {
@@ -64,6 +69,10 @@ class JsonLogFormatTest {
   void tearDown() {
     context.stop();
     MDC.clear();
+  }
+
+  private String yamlProperty(String key) {
+    return yamlProperties.getProperty(key);
   }
 
   private List<Map<String, Object>> lines() {
@@ -121,5 +130,65 @@ class JsonLogFormatTest {
     assertThat((String) trace)
         .doesNotContain("90-day")
         .startsWith("java.lang.IllegalStateException");
+  }
+
+  @Test
+  void keyValuePairsHoldingRecordsAreScrubbed() {
+    logger
+        .atInfo()
+        .addKeyValue("amount", Money.of("1500.00"))
+        .addKeyValue("source", new SourceRef.Assumption("fake label", "fake source"))
+        .addKeyValue("attempts", 3)
+        .addKeyValue("code", "needs_ocr")
+        .log("event");
+
+    assertThat(lines().get(0))
+        .containsEntry("amount", "[money]")
+        .containsEntry("source", "[source]")
+        .containsEntry("attempts", 3)
+        .containsEntry("code", "needs_ocr");
+  }
+
+  @Test
+  void nestedContextRestoresOuterIds() {
+    UUID outerJob = UUID.fromString("00000000-0000-0000-0000-0000000000f1");
+    UUID outerDocument = UUID.fromString("00000000-0000-0000-0000-0000000000d1");
+    UUID innerJob = UUID.fromString("00000000-0000-0000-0000-0000000000f2");
+    UUID innerDocument = UUID.fromString("00000000-0000-0000-0000-0000000000d2");
+
+    try (LogContext outer = LogContext.forJob(outerJob, outerDocument)) {
+      try (LogContext inner = LogContext.forJob(innerJob, innerDocument)) {
+        logger.info("inner");
+      }
+      logger.info("outer again");
+    }
+    logger.info("none");
+
+    assertThat(lines().get(0)).containsEntry("jobId", innerJob.toString());
+    assertThat(lines().get(1))
+        .containsEntry("jobId", outerJob.toString())
+        .containsEntry("documentId", outerDocument.toString());
+    assertThat(lines().get(2)).doesNotContainKeys("jobId", "documentId");
+  }
+
+  @Test
+  void fileFormatMatchesConsoleFormat() {
+    assertThat(environment.getProperty("logging.structured.format.file"))
+        .isEqualTo(environment.getProperty("logging.structured.format.console"));
+  }
+
+  @Test
+  void startupInfoLineIsTurnedOff() {
+    // The startup line writes the OS user name and the working directory.
+    assertThat(yamlProperty("spring.main.log-startup-info")).isEqualTo("false");
+  }
+
+  @Test
+  void onlyTheTypeMismatchResolverIsSilenced() {
+    String prefix = "logging.level.org.springframework.web.servlet.mvc.";
+    assertThat(yamlProperty(prefix + "support.DefaultHandlerExceptionResolver")).isEqualTo("ERROR");
+    assertThat(yamlProperty(prefix + "annotation.ResponseStatusExceptionResolver")).isNull();
+    assertThat(yamlProperty(prefix + "method.annotation.ExceptionHandlerExceptionResolver"))
+        .isNull();
   }
 }
