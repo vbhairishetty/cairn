@@ -24,7 +24,7 @@ cards (DRAFT to READY) in `/plan-day`.
 | T-013 | Job queue and worker with `SKIP LOCKED`, leases and retries | sde2-implementer | IN_REVIEW | T-003 |
 | T-014 | Local-network defenses: bind address, Host check, CSRF and security headers | sde1-implementer | READY | T-012 |
 | T-015 | JSON logs with scrubbing and `LogPrivacyTest` | sde1-implementer | IN_REVIEW | - |
-| T-016 | Replace the README and remove the Ollama exception from v0.1.0 | orchestrator | IN_PROGRESS | - |
+| T-016 | Replace the README and remove the Ollama exception from v0.1.0 | orchestrator | IN_REVIEW | - |
 
 ## Day 2 onward
 

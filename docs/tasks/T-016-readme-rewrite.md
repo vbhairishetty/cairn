@@ -1,7 +1,7 @@
 ---
 id: T-016
 title: Replace the README and remove the Ollama exception from v0.1.0
-status: IN_PROGRESS
+status: IN_REVIEW
 complexity: low
 risk: medium
 agent: orchestrator
