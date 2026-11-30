@@ -47,6 +47,10 @@ cairn:
     # waits up to parse-slot-wait for one to return, then is refused as busy (0 refuses at once).
     max-live-parses: 2
     parse-slot-wait: 10s
+    # Beyond this many waiting uploads, an upload is refused as busy at once.
+    max-waiting-uploads: 4
+    # Checked before PDFBox opens a file: its compressed streams may not expand past this.
+    max-decoded-bytes: 64MB
 
 logging:
   level:

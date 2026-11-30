@@ -69,6 +69,18 @@ class DocumentController {
     };
   }
 
+  // Under a second the wait is not worth naming, and a truncated "0 seconds" would mislead.
+  private static String busyDetail(UploadLimits limits) {
+    long seconds = limits.parseSlotWait().toSeconds();
+    if (seconds < 1) {
+      return "other uploads are still being checked; try again shortly";
+    }
+    return "other uploads were still being checked after waiting "
+        + seconds
+        + (seconds == 1 ? " second" : " seconds")
+        + "; try again shortly";
+  }
+
   private static boolean labelledAsPdf(String contentType) {
     if (contentType == null) {
       return false;
@@ -99,13 +111,14 @@ class DocumentController {
       case PARSE_TIMEOUT ->
           Problems.response(
               HttpStatus.UNPROCESSABLE_CONTENT, reason.code(), "the PDF took too long to open");
-      case PARSER_BUSY ->
+      case DECOMPRESSION_LIMIT ->
           Problems.response(
-              HttpStatus.SERVICE_UNAVAILABLE,
+              HttpStatus.UNPROCESSABLE_CONTENT,
               reason.code(),
-              "other uploads were still being checked after waiting "
-                  + limits.parseSlotWait().toSeconds()
-                  + " seconds; try again shortly");
+              "the PDF's compressed data expands to more than "
+                  + Problems.size(limits.maxDecodedBytes()));
+      case PARSER_BUSY ->
+          Problems.response(HttpStatus.SERVICE_UNAVAILABLE, reason.code(), busyDetail(limits));
     };
   }
 }

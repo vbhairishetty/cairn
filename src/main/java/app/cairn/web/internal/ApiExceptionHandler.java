@@ -49,6 +49,8 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         super.handleExceptionInternal(ex, body, headers, status, request);
     if (response != null && response.getBody() instanceof ProblemDetail problem) {
       problem.setProperty(Problems.CODE, Problems.codeFor(response.getStatusCode()));
+      // Spring's own text can quote the path or the content type the client sent.
+      problem.setDetail(Problems.detailFor(response.getStatusCode()));
     }
     return response;
   }
@@ -61,11 +63,24 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         HttpStatus.BAD_REQUEST, Problems.INVALID_REQUEST, "the multipart body could not be read");
   }
 
+  /**
+   * Last resort. An Error thrown by a handler (OutOfMemoryError included) reaches here wrapped by
+   * the dispatcher, so it too becomes a 500 problem detail.
+   */
   @ExceptionHandler(Exception.class)
   ResponseEntity<ProblemDetail> unexpected(Exception ex) {
     // The message may quote a path or document text, so only the type is logged.
-    log.error("request failed errorType={}", ex.getClass().getName());
+    log.error("request failed errorType={}", rootCause(ex).getClass().getName());
     return Problems.response(
         HttpStatus.INTERNAL_SERVER_ERROR, Problems.INTERNAL_ERROR, "the request failed");
+  }
+
+  private static Throwable rootCause(Throwable error) {
+    // Bounded depth guards against a cause chain that loops.
+    Throwable cause = error;
+    for (int depth = 0; depth < 16 && cause.getCause() != null; depth++) {
+      cause = cause.getCause();
+    }
+    return cause;
   }
 }

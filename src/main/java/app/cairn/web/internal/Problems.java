@@ -46,7 +46,19 @@ final class Problems {
     return status.is4xxClientError() ? INVALID_REQUEST : INTERNAL_ERROR;
   }
 
-  private static String size(long bytes) {
+  /** Fixed detail text for an error with no more specific one, so no client input is echoed. */
+  static String detailFor(HttpStatusCode status) {
+    return switch (status.value()) {
+      case 404 -> "no such resource";
+      case 405 -> "the method is not allowed here";
+      case 406 -> "no acceptable representation";
+      case 413 -> "the request body is too large";
+      case 415 -> "the content type is not supported here";
+      default -> status.is4xxClientError() ? "the request is not valid" : "the request failed";
+    };
+  }
+
+  static String size(long bytes) {
     return bytes % MEGABYTE == 0 ? bytes / MEGABYTE + " MB" : bytes + " bytes";
   }
 }

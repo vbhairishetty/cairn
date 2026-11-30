@@ -12,6 +12,7 @@ import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.MultipartConfigElement;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -22,9 +23,12 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.util.Arrays;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.LockSupport;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -183,9 +187,6 @@ class UploadLimitsSecurityTest {
   @TestPropertySource(properties = "cairn.documents.parse-timeout=50ms")
   class SlowParse {
 
-    // About 256 KB on disk, 256 MB once inflated.
-    private static final byte[] BOMB = SyntheticPdfs.objectStreamFlateBomb(1 << 28);
-
     @LocalServerPort private int slowPort;
     @Autowired private UploadTestData slowData;
 
@@ -205,43 +206,90 @@ class UploadLimitsSecurityTest {
       // The interrupted parser may still be closing its scratch files.
       await().atMost(Duration.ofSeconds(30)).until(() -> slowData.files().isEmpty());
     }
+  }
 
-    /**
-     * Positive control for the live-parse cap. In measurements PDFBox stops at its next file read
-     * once interrupted, so a timed-out bomb usually frees its thread at once and the later uploads
-     * also time out; if a parse is still live, they are refused as busy. Either way no more than
-     * the cap of 2 parser threads ever run. PdfInspectorTest proves the busy refusal with a parser
-     * that ignores interrupts.
-     */
-    @Test
-    void decompressionBombsTimeOutAndNeverRunMoreParsersThanTheCap() throws Exception {
-      HttpResponse<String> first = send(slowPort, Csrf.HEADER, multipart(BOMB));
-      long liveAfterFirst = parserThreads();
-      HttpResponse<String> second = send(slowPort, Csrf.HEADER, multipart(BOMB));
-      long liveAfterSecond = parserThreads();
-      HttpResponse<String> third = send(slowPort, Csrf.HEADER, multipart(BOMB));
-      long liveAfterThird = parserThreads();
+  /**
+   * The security review's 9.7 MB object-stream bomb (about 9.5 GB of deflated zeros) under the
+   * design's 30-second limit: two at once are refused by the decoded-size budget before PDFBox
+   * opens them, the server keeps answering, and the heap does not grow by gigabytes.
+   */
+  @Test
+  void largeObjectStreamBombsAreRefusedQuicklyWithoutStallingTheServer() throws Exception {
+    byte[] body = multipart(SyntheticPdfs.largeObjectStreamBomb());
+    HeapSampler heap = HeapSampler.start();
+    long start = System.nanoTime();
 
-      assertProblem(first, 422, "parse_timeout");
-      assertThat(List.of(code(second), code(third)))
-          .allMatch(code -> code.equals("parse_timeout") || code.equals("parser_busy"));
-      assertThat(List.of(liveAfterFirst, liveAfterSecond, liveAfterThird))
-          .allMatch(live -> live <= 2);
-      assertThat(slowData.documentCount()).isZero();
-      assertThat(slowData.jobCount()).isZero();
-      await().atMost(Duration.ofSeconds(60)).until(() -> parserThreads() == 0);
+    CompletableFuture<HttpResponse<String>> first = sendAsync(body);
+    CompletableFuture<HttpResponse<String>> second = sendAsync(body);
+    long unrelatedStart = System.nanoTime();
+    HttpResponse<String> unrelated =
+        HTTP.send(
+            HttpRequest.newBuilder(uri(port, "/api/v1/jobs/" + UUID.randomUUID())).GET().build(),
+            HttpResponse.BodyHandlers.ofString());
+    Duration unrelatedTook = Duration.ofNanos(System.nanoTime() - unrelatedStart);
+    HttpResponse<String> firstResponse = first.get(60, TimeUnit.SECONDS);
+    HttpResponse<String> secondResponse = second.get(60, TimeUnit.SECONDS);
+    Duration bothTook = Duration.ofNanos(System.nanoTime() - start);
+    long heapGrowth = heap.stop();
+
+    assertProblem(firstResponse, 422, "decompression_limit");
+    assertProblem(secondResponse, 422, "decompression_limit");
+    assertThat(bothTook).isLessThan(Duration.ofSeconds(15));
+    assertThat(unrelated.statusCode()).isEqualTo(404);
+    assertThat(unrelatedTook).isLessThan(Duration.ofSeconds(1));
+    assertThat(heapGrowth).isLessThan(512L * 1024 * 1024);
+    assertNothingKept(data);
+  }
+
+  private CompletableFuture<HttpResponse<String>> sendAsync(byte[] body) {
+    return CompletableFuture.supplyAsync(() -> {
+      try {
+        return send(port, Csrf.HEADER, body);
+      } catch (IOException e) {
+        throw new UncheckedIOException(e);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw new IllegalStateException(e);
+      }
+    });
+  }
+
+  /** Samples used heap every 10 ms and reports the peak above the starting level. */
+  private static final class HeapSampler {
+    private final long baseline;
+    private final AtomicLong peak = new AtomicLong();
+    private final Thread thread;
+    private volatile boolean running = true;
+
+    private HeapSampler() {
+      baseline = used();
+      thread =
+          new Thread(
+              () -> {
+                while (running) {
+                  peak.accumulateAndGet(used(), Math::max);
+                  LockSupport.parkNanos(10_000_000L);
+                }
+              },
+              "heap-sampler");
+      thread.setDaemon(true);
     }
 
-    @Test
-    void uploadsAreAcceptedAfterBombsOnceTheParsersFinish() throws Exception {
-      send(slowPort, Csrf.HEADER, multipart(BOMB));
-      send(slowPort, Csrf.HEADER, multipart(BOMB));
-      await().atMost(Duration.ofSeconds(60)).until(() -> parserThreads() == 0);
+    static HeapSampler start() {
+      HeapSampler sampler = new HeapSampler();
+      sampler.thread.start();
+      return sampler;
+    }
 
-      HttpResponse<String> response =
-          send(slowPort, Csrf.HEADER, multipart(SyntheticPdfs.withPages(1)));
+    long stop() throws InterruptedException {
+      running = false;
+      thread.join();
+      return Math.max(0, peak.get() - baseline);
+    }
 
-      assertThat(response.statusCode()).isEqualTo(202);
+    private static long used() {
+      Runtime runtime = Runtime.getRuntime();
+      return runtime.totalMemory() - runtime.freeMemory();
     }
   }
 

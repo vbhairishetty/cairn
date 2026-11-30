@@ -31,7 +31,7 @@ class ProblemErrorController implements ErrorController {
     ProblemDetail problem =
         status == HttpStatus.CONTENT_TOO_LARGE
             ? Problems.fileTooLarge(documents.limits())
-            : Problems.problem(status, Problems.codeFor(status), status.getReasonPhrase());
+            : Problems.problem(status, Problems.codeFor(status), Problems.detailFor(status));
     return ResponseEntity.status(status)
         .contentType(MediaType.APPLICATION_PROBLEM_JSON)
         .body(problem);
