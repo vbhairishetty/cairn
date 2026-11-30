@@ -15,7 +15,7 @@ decides and both are updated.
 
 ## 1. Overview
 
-Cairn is a free, open-source, self-hosted tool that helps employees choose the right health plan, use the benefits they already pay for, and avoid coverage gaps, with extra guidance for F-1 students on OPT and STEM OPT. Version 1 was planned for 7 days (Thu Nov 19 to Wed Nov 25, 2026), during open enrollment season. On Nov 23 the director moved v0.1.0 to Wed Dec 2, 2026 with the same scope (see section 12).
+Cairn is a free, open-source, self-hosted tool that helps employees choose the right health plan, use the benefits they already pay for, and avoid coverage gaps, with extra guidance for F-1 students on OPT and STEM OPT. Version 1 was planned for 7 days (Thu Nov 19 to Wed Nov 25, 2026), during open enrollment season. On Nov 23 the director moved v0.1.0 to Wed Dec 2, 2026 with the same scope, and on Nov 30 to Fri Dec 11, 2026, with cut-list items 1 to 3 cut (see section 12).
 
 **The name.** A cairn is a stack of stones hikers build to mark the trail where the path is hard to see. Cairn marks the trail through a health system that is hard to read, especially for someone new to the US. Tagline: *Trail markers for your health coverage.* No health insurance or benefits product using the name was found; the word is used by unrelated companies in other fields.
 
@@ -459,8 +459,9 @@ Privacy is the first design constraint: nothing about the user leaves their mach
 **Privacy and local security by design**
 
 - Self-hosted only, single user, no login. The app binds to `127.0.0.1` when run directly. Inside its container it must bind to `0.0.0.0`, which is an explicit setting that logs a startup warning. Docker Compose publishes every port only on the loopback address (`127.0.0.1:8080:8080`, and the same for Postgres), and a test checks the compose file.
+- All browser assets (Chart.js, Swagger UI, fonts, images) are served by the app. The Content-Security-Policy allows only `'self'` for default-src, script-src, style-src, font-src, img-src and connect-src (TM-19).
 - Requests whose `Host` header is not `localhost`, `127.0.0.1` or `[::1]` (with any port) are rejected, which blocks DNS-rebinding attacks from other websites. CSRF protection applies to every state-changing request, including the JSON API: the token travels in a cookie and must be echoed in the `X-XSRF-TOKEN` header. The dashboard's JavaScript and Swagger UI send it automatically; curl users fetch it from `GET /api/v1/csrf`.
-- The app makes no outbound calls in v0.1.0. The only download, which carries no user data, is the Docker image during setup. Ask Cairn, planned after v0.1.0, would add one exception: a local Ollama on `localhost`, off by default. The Rule Watcher runs in GitHub Actions, not in the app.
+- The app makes no outbound calls in v0.1.0. Downloads (Docker images, and Maven and its dependencies when building from source) happen only during setup and build, and carry no user data. Ask Cairn, planned after v0.1.0, would add one exception: a local Ollama on `localhost`, off by default. The Rule Watcher runs in GitHub Actions, not in the app.
 - Data minimization: an age band instead of a birth date. No names, sex, member IDs, email addresses or medical history are stored. The optional visa category only turns on the OPT path.
 - Logs never contain document text or personal values, and a test fails if they do. Events and job errors carry IDs and codes only.
 - Uploads: at most 10 MB and 50 pages, PDF magic bytes and content type checked, parsing under a 30-second timeout per document, files stored under generated names in the configured data directory.

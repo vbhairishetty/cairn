@@ -24,7 +24,8 @@ people get it wrong.
 
 Graduating F-1 students face one more problem: the school plan often ends weeks before the
 employer plan starts, and from January 1, 2027, F-1 holders on OPT and STEM OPT cannot get
-marketplace premium subsidies ([F1Jobs](https://www.f1jobs.io/resources/blog/aca-marketplace-subsidies-end-2027-h1b-f1-opt)).
+marketplace premium subsidies ([Pub. L. 119-21, section 71301](https://www.congress.gov/119/plaws/publ21/PLAW-119publ21.pdf),
+[F1Jobs](https://www.f1jobs.io/resources/blog/aca-marketplace-subsidies-end-2027-h1b-f1-opt)).
 Cairn will show where those gaps fall and which rules apply, with sources.
 
 ## What Cairn will do
@@ -75,7 +76,7 @@ flowchart LR
 ```
 
 1. **Upload.** The PDF will be checked (size, page count, real PDF), stored under a generated
-   name and fingerprinted, so the same file is never processed twice.
+   name and fingerprinted, so the same file will never be processed twice.
 2. **Extract.** A background job will read the PDF and pull out each table cell, keeping its
    page and position.
 3. **Normalize and validate.** Phrases like "$30 copay after deductible" will become typed
@@ -94,14 +95,20 @@ build. The full design is in [docs/designs/cairn.md](docs/designs/cairn.md).
 ## Privacy
 
 - **Everything will stay on your machine.** Apart from its own local database, v0.1.0 will make
-  no network connections. The only downloads will happen during setup.
-- **Minimal data.** Cairn will use an age band instead of a birth date, and will not store
+  no network connections. Downloads (Docker images, and Maven and its dependencies when you
+  build from source) will happen only during setup and build, and will carry none of your
+  data.
+- **Minimal data.** Cairn will use an age band instead of a birth date, and will not ask for
   names, member IDs, email addresses or medical history. It will store a coverage tier and,
   only if you choose the OPT path, a visa category. Your uploaded PDFs and the text extracted
   from them will be stored locally until you delete them.
 - **Delete everything.** A button in the app and the `cairn delete-all` command will remove
-  all your data: documents, extraction jobs, extracted data, plans, estimates, reminders,
-  timeline events and your profile, and reset price assumptions to their defaults.
+  all your data: uploaded PDF files, extraction jobs, extracted data, plans, review items,
+  coverage-example checks, estimates, reminders, timeline events and your profile, and reset
+  price assumptions to their defaults. Deleting will not securely erase disk blocks or remove
+  copies in your backups.
+- **Calendar files.** If you import a reminder file into a synced calendar such as iCloud or
+  Google Calendar, that provider will store its events.
 - **No encryption of its own.** Cairn will rely on your computer's disk encryption, such as
   FileVault on a Mac.
 
@@ -154,8 +161,8 @@ code change, and a person reviews and merges every pull request. Read more:
 
 ## Tech stack
 
-**In use today:** Java 21, Spring Boot 4.1 (web, JDBC, Flyway), Spring Modulith, PostgreSQL 16
-with pgvector, Flyway, Maven, JUnit 5, Testcontainers, Spotless, Error Prone, JaCoCo, Docker
+**In use today:** Java 21, Spring Boot 4.1 (web, JDBC), Spring Modulith, PostgreSQL 16
+with pgvector, Flyway, Maven, JUnit 6, Testcontainers, Spotless, Error Prone, JaCoCo, Docker
 Compose and GitHub Actions.
 
 **Planned:** Spring Security, Apache PDFBox 3 with Tabula-java, Thymeleaf with Chart.js,
