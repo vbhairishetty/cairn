@@ -2,66 +2,157 @@
 
 Trail markers for your health coverage.
 
-**Status:** Cairn is under active development. v0.1.0 is planned for Dec 11, 2026. Today only
-the build skeleton exists. Nothing in the features below works yet.
+Cairn is a free, open-source, self-hosted tool that will help you choose an employer health
+plan, use the benefits you already pay for, and avoid gaps in coverage. It will have extra
+guidance for F-1 students moving to OPT and STEM OPT. It will run on your own machine, for one
+person, with no account and no login.
+
+> **Status:** in active development. v0.1.0 is planned for **Dec 11, 2026**. The features
+> below are planned, not working yet. See [Progress](#progress) for what exists today.
+
+## Why Cairn
+
+Choosing a health plan usually means reading a stack of PDFs in under an hour, and many
+people get it wrong.
+
+- Employer coverage is the largest group in the US, covering almost 157 million people under
+  65 ([KFF](https://www.kff.org/health-costs/issue-brief/2026-employer-health-benefits-survey/)).
+- In one study, more than 80% of employees at a Fortune 100 company picked the wrong plan
+  ([Dallas News](https://dallasnews.com/business/health-care/2019/10/30/3-tips-for-choosing-the-right-health-plan-to-match-your-needs)).
+- Good decision tools exist, but they are sold to employers. If your employer did not buy
+  one, you get the PDFs.
+
+Graduating F-1 students face one more problem: the school plan often ends weeks before the
+employer plan starts, and from January 1, 2027, F-1 holders on OPT and STEM OPT cannot get
+marketplace premium subsidies ([Pub. L. 119-21, section 71301](https://www.congress.gov/119/plaws/publ21/PLAW-119publ21.pdf),
+[F1Jobs](https://www.f1jobs.io/resources/blog/aca-marketplace-subsidies-end-2027-h1b-f1-opt)).
+Cairn will show where those gaps fall and which rules apply, with sources.
 
 ## What Cairn will do
 
-Cairn is a free, open-source, self-hosted tool. It helps employees choose a health plan, use
-the benefits they already pay for, and avoid coverage gaps, with extra guidance for F-1
-students on OPT and STEM OPT. It will run for one person on their own machine, with one
-profile and no login.
-
-v0.1.0 is planned to include:
-
 - **Compare plans.** Upload the Summary of Benefits and Coverage (SBC) PDFs for your plans.
-  Cairn will show the expected, best and worst yearly cost of each plan for your usage. Every
-  number will link to its source: a line in the PDF, a value you entered, or a labeled price
-  assumption. Totals will also show the breakdown they were built from. Costs are estimates,
-  not bills.
-- **Free-benefits checklist.** A personal list of preventive care that costs nothing under
-  your plan, with calendar reminders you import as an `.ics` file.
-- **What changed since last year?** A rule-by-rule comparison of two versions of the same plan.
-- **OPT and STEM OPT coverage timeline.** It will show the days without coverage between a
-  school plan and an employer plan, and the rules that apply on those dates, each with its source.
+  Cairn will show the expected, best and worst yearly cost of each plan for the care you
+  expect to use.
+- **Free-benefits checklist.** A personal list of preventive care your plan covers at no cost,
+  with reminders you will import into your calendar as an `.ics` file.
+- **What changed since last year?** A rule-by-rule comparison of two versions of the same
+  plan.
+- **OPT and STEM OPT coverage timeline.** The days without coverage between a school plan and
+  an employer plan, and the rules that apply on those dates, each with its source.
+
+## What makes it different
+
+- **Every number will show where it came from.** A cost will link to a line in the PDF, a
+  value you entered, a labeled price assumption, or the breakdown it was calculated from.
+- **It will never guess.** When a value in a PDF is unclear, Cairn will ask you to confirm
+  it instead of making one up. A plan with unconfirmed values will never be ranked as the
+  best choice.
+- **The math will be checked against official examples.** Every SBC includes worked coverage
+  examples, such as having a baby. Cairn will recalculate them and flag a plan when its
+  result does not match.
+- **Rules will be data with dates and sources.** Each rule will record when it takes effect,
+  where it comes from and when it was last verified. A rule not checked in 90 days will be
+  marked stale.
+- **No AI will do the math.** Costs will come from plain, tested Java code, so the same input
+  always gives the same answer.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Upload SBC PDF] --> B[Store and fingerprint]
+    B --> C[Background job]
+    C --> D[Extract table cells]
+    D --> E[Turn text into plan rules]
+    E --> F{Checks pass?}
+    F -- no --> G[Ask you to confirm]
+    G --> E
+    F -- yes --> H[Cost engine]
+    H --> I[Compare plans]
+    F -- yes --> J[What changed]
+    F -- yes --> K[Free-benefits checklist]
+    R[(Versioned rules)] --> H
+    R --> L[OPT timeline]
+```
+
+1. **Upload.** The PDF will be checked (size, page count, real PDF), stored under a generated
+   name and fingerprinted, so the same file will never be processed twice.
+2. **Extract.** A background job will read the PDF and pull out each table cell, keeping its
+   page and position.
+3. **Normalize and validate.** Phrases like "$30 copay after deductible" will become typed
+   rules. Sanity checks will run, such as "the out-of-pocket maximum is at least the
+   deductible". Anything doubtful will wait for you to review.
+4. **Estimate.** The cost engine will calculate yearly costs for your usage and reconcile the
+   plan's own coverage examples.
+5. **Show.** The dashboard and the command line will show the comparison, the checklist, the
+   changes and the timeline.
+
+The app is a modular monolith: one Spring Boot application split into modules (`documents`,
+`jobs`, `extract`, `normalize`, `validate`, `engine`, `diff`, `rules`, `timeline`,
+`reminders`, `profile`, `web` and `cli`) whose boundaries are checked by a test on every
+build. The full design is in [docs/designs/cairn.md](docs/designs/cairn.md).
 
 ## Privacy
 
-- Cairn will run only on your machine, and nothing about you will leave it. During setup you
-  will download the Docker image and, if you choose, a local Ollama model. Apart from its own
-  local database, the only connection the app will make is to that model on localhost, so
-  nothing will leave your machine.
-- Cairn will store as little as it can. It will use an age band instead of a birth date, and
-  it will not store names, member IDs, email addresses or medical history. It will store a
-  coverage tier and, only if you choose the OPT path, a visa category.
-  Your uploaded PDFs and the text Cairn extracts from them will be stored locally until you
-  delete them.
-- Delete everything: a button in the app and the `cairn delete-all` command will remove your
-  documents, extracted data, estimates, reminders and profile.
-- Cairn will not encrypt stored data itself. It will rely on your computer's disk encryption,
-  such as FileVault on a Mac.
+- **Everything will stay on your machine.** Apart from its own local database, v0.1.0 will make
+  no network connections. Downloads (Docker images, and Maven and its dependencies when you
+  build from source) will happen only during setup and build, and will carry none of your
+  data.
+- **Minimal data.** Cairn will use an age band instead of a birth date, and will not ask for
+  names, member IDs, email addresses or medical history. It will store a coverage tier and,
+  only if you choose the OPT path, a visa category. Your uploaded PDFs and the text extracted
+  from them will be stored locally until you delete them.
+- **Delete everything.** A button in the app and the `cairn delete-all` command will remove
+  all your data: uploaded PDF files, extraction jobs, extracted data, plans, review items,
+  coverage-example checks, estimates, reminders, timeline events and your profile, and reset
+  price assumptions to their defaults. Deleting will not securely erase disk blocks or remove
+  copies in your backups.
+- **Calendar files.** If you import a reminder file into a synced calendar such as iCloud or
+  Google Calendar, that provider will store its events.
+- **No encryption of its own.** Cairn will rely on your computer's disk encryption, such as
+  FileVault on a Mac.
 
-## Not advice
+## Progress
 
-Cairn provides estimates and general information. It is not insurance, financial, legal or immigration advice. Confirm coverage with your insurer and immigration questions with your school's international student office.
+| Area | Status |
+| --- | --- |
+| Build, quality gates and CI | Done |
+| Module structure with enforced boundaries | Done |
+| Database and migrations (Postgres, Flyway) | Done |
+| Money and source tracking types | Done |
+| Reference SBC fixture and plan schema | Done |
+| CMS coverage-example claim data | Done |
+| Background job queue and worker | Done |
+| PDF upload with limits and dedupe | In progress |
+| Extraction, normalization and validation | Next |
+| Cost engine and plan comparison | Planned |
+| Free-benefits checklist and reminders | Planned |
+| What changed since last year | Planned |
+| OPT and STEM OPT timeline | Planned |
+| Dashboard, command line and Docker image | Planned |
+
+**After v0.1.0:** "Ask Cairn" (questions about your plan, answered only from your documents,
+with sources), a red-flag scanner for international student plans, dental and vision
+parsing, and a provider finder.
 
 ## Build from source
 
-You need JDK 21. The Maven wrapper in the repository downloads Maven for you.
+You need JDK 21 and a running Docker (the integration tests start Postgres in a container).
+The Maven wrapper downloads Maven for you.
 
 ```
 ./mvnw clean verify
 ```
 
-The command runs the formatting check, the compiler checks, the tests and the coverage gate.
-Today it builds a Spring Boot application with no features yet. Instructions to run the app
-and to start the database with Docker Compose will be added when they work.
+This runs the formatting check, the compiler checks, the tests and the coverage gate.
+Instructions to run the app with Docker Compose will be added when the first feature works
+end to end.
 
 ## How Cairn is built
 
-Cairn is built with an AI-directed, human-reviewed workflow. AI agents write code and tests
-against a design that a person approved, and separate reviewers and a security review check
-each change. A person reviews and merges every change. To learn more, read:
+Cairn is built with an AI-directed, human-verified workflow. AI agents write the code and
+tests against an approved design. A separate reviewer and a security reviewer check every
+code change, and a person reviews and merges every pull request. Read more:
 
 - [The design](docs/designs/cairn.md)
 - [Architecture decision records](docs/adr/)
@@ -70,8 +161,16 @@ each change. A person reviews and merges every change. To learn more, read:
 
 ## Tech stack
 
-Java 21, Spring Boot 4.1, Spring Modulith, PostgreSQL 16 with Flyway and pgvector, Apache
-PDFBox 3 with Tabula-java, Thymeleaf with Chart.js, and Maven.
+**In use today:** Java 21, Spring Boot 4.1 (web, JDBC), Spring Modulith, PostgreSQL 16
+with pgvector, Flyway, Maven, JUnit 6, Testcontainers, Spotless, Error Prone, JaCoCo, Docker
+Compose and GitHub Actions.
+
+**Planned:** Spring Security, Apache PDFBox 3 with Tabula-java, Thymeleaf with Chart.js,
+picocli, iCal4j and springdoc-openapi, and after v0.1.0 a local Ollama model for Ask Cairn.
+
+## Not advice
+
+Cairn provides estimates and general information. It is not insurance, financial, legal or immigration advice. Confirm coverage with your insurer and immigration questions with your school's international student office.
 
 ## License
 

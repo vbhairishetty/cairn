@@ -41,11 +41,15 @@ inserted into SQL, HTML, shell commands or prompts without the controls below.
 - Spring Security with CSRF protection on all state-changing forms and endpoints.
 - Security headers: `Content-Security-Policy` (no inline scripts), `X-Content-Type-Options`,
   `Referrer-Policy`, `X-Frame-Options: DENY`.
+- All browser assets (Chart.js, Swagger UI, fonts, images) are served by the app. The
+  Content-Security-Policy allows only `'self'` for default-src, script-src, style-src,
+  font-src, img-src and connect-src (TM-19).
 - Error responses never include stack traces, SQL, file paths or document text.
 
 ## Outbound network
 
-- The application makes no outbound calls in v1 except to a local Ollama on `localhost`.
+- The application makes no outbound calls in v0.1.0. Ask Cairn, planned after v0.1.0, would add
+  one exception: a local Ollama on `localhost`.
 - The Rule Watcher (GitHub Actions) fetches only URLs on the allowlist in
   `.github/rule-watcher/allowlist.txt`, over HTTPS, with a timeout and size limit, and never
   follows redirects to other hosts.

@@ -24,6 +24,7 @@ cards (DRAFT to READY) in `/plan-day`.
 | T-013 | Job queue and worker with `SKIP LOCKED`, leases and retries | sde2-implementer | IN_REVIEW | T-003 |
 | T-014 | Local-network defenses: bind address, Host check, CSRF and security headers | sde1-implementer | READY | T-012 |
 | T-015 | JSON logs with scrubbing and `LogPrivacyTest` | sde1-implementer | IN_REVIEW | - |
+| T-016 | Replace the README and remove the Ollama exception from v0.1.0 | orchestrator | IN_REVIEW | - |
 
 ## Day 2 onward
 
@@ -150,6 +151,12 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
   after the Jupiter engine ends (context shutdown) and before the first class is not scanned
   (L3, record in TM-08 if it starts carrying values). Watch the first CI run: the OS user name
   check could match a short CI user name such as `runner` (L4).
+- Web and dashboard card (T-016 security S7, Low): TM-19 requires every browser asset to be
+  served by the app; Swagger UI may need `data:` for img-src. Allow only that, never another
+  host, and keep `ExternalAssetsSecurityTest`'s "no host but 'self'" invariant.
+- Docs follow-up (T-016 reviews, Low): the build resolves JUnit 6, but `CLAUDE.md` and the
+  design (lines ~199, 398, 401, 481, 483, 486) and `testing.md` still say JUnit 5. The README's
+  data-folder sentence waits for the card that adds run steps.
 - Rules loader card (T-007 security review, proposed TM-09a): parse rules YAML safely into typed
   records (SafeConstructor or Jackson YAML, no tags, no aliases, code-point limit, unknown
   fields rejected); amounts must be quoted strings parsed to `BigDecimal`; dates as `LocalDate`;

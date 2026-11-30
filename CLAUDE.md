@@ -58,8 +58,8 @@ Java 21, Spring Boot 4.1 (ADR 0005), Maven (wrapper `./mvnw`), Spring Modulith, 
 and pgvector, Apache PDFBox 3, Tabula-java, Thymeleaf with Chart.js, Spring Security,
 iCal4j, springdoc-openapi, picocli, JUnit 5, AssertJ, Mockito, Testcontainers, JaCoCo,
 Spotless (Google Java Style), Error Prone, Docker Compose on Colima, GitHub Actions, CodeQL,
-Dependabot, Trivy, Mailpit (email stretch goal only), Ollama (optional, local only).
-Redis is not used in v1 (ADR 0001).
+Dependabot, Trivy, Mailpit (email stretch goal only). Planned after v0.1.0: Ollama (local only,
+for Ask Cairn, which was cut from v0.1.0). Redis is not used in v1 (ADR 0001).
 
 ## Commands
 
