@@ -1,7 +1,7 @@
 ---
 id: T-013
 title: Add the job queue and worker with SKIP LOCKED, leases and retries
-status: READY
+status: IN_PROGRESS
 complexity: high
 risk: high
 agent: sde2-implementer
