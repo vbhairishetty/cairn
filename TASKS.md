@@ -13,7 +13,7 @@ cards (DRAFT to READY) in `/plan-day`.
 | T-002 | Modularity test and module root packages for all modules | sde1-implementer | DONE (PR #13) | T-001 |
 | T-003 | `docker-compose.yml` (Postgres with pgvector, ports on `127.0.0.1` only) and first Flyway migration | sde1-implementer (medium risk: TM-07, credentials) | DONE (PR #14) | T-001 |
 | T-004 | CI workflow: build, gates, CodeQL, dependency review; Dependabot config; jqwik behavioral check | sde1-implementer | DONE (PR #7) | T-001, T-009 |
-| T-005 | `common.Money` and `SourceRef` value types with property tests | sde2-implementer | IN_PROGRESS | T-002 |
+| T-005 | `common.Money` and `SourceRef` value types with property tests | sde2-implementer | DONE (PR #16) | T-002 |
 | T-006 | Golden JSON for the first SBC fixture and `cairn-plan-v1.json` schema, checked by hand | orchestrator | READY (needs public SBC PDFs) | - |
 | T-007 | Find and cite the CMS coverage-example claim data; draft `sbc-coverage-examples.yaml` | orchestrator | DONE (PR #6) | - |
 | T-008 | README and Apache-2.0 license | junior-implementer | DONE (PR #3) | T-001 |

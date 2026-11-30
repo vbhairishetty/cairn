@@ -22,10 +22,10 @@ rewritten except to correct a factual error.
 
 | Measure | Count |
 | --- | --- |
-| Tasks merged | 9 |
-| Review rounds (total) | 33 |
-| Reviewer findings (High / Medium / Low) | 1 / 26 / 82 |
-| Security findings (High / Medium / Low) | 0 / 6 / 36 |
+| Tasks merged | 10 |
+| Review rounds (total) | 35 |
+| Reviewer findings (High / Medium / Low) | 1 / 27 / 87 |
+| Security findings (High / Medium / Low) | 0 / 7 / 39 |
 | Agent outputs rejected by the orchestrator | 1 |
 | CI failures after local gates passed | 4 |
 
@@ -352,3 +352,28 @@ rewritten except to correct a factual error.
 - Interview note: "The fix for a rate limit turned out to be a cache question, and the
   implementer caught that the obvious cache would never have saved anything, by reading the
   action's source instead of trusting the card."
+
+### T-005: Add the Money and SourceRef value types (2026-11-30)
+- Pull request: https://github.com/vbhairishetty/cairn/pull/16
+- Implementer: sde2-implementer (Opus); rounds: 2
+- Most important finding (independent reviewer R1 and security S1, found separately, both
+  Medium): `Money` checked its range only after `setScale` and `multiply`, so one extreme
+  number (`1E+100000000`, a 5-million-digit string, a rate of `1E-100000000`) took from seconds
+  to over a minute of CPU before it was rejected. Bounds on scale, integer digits, rate size
+  and text length now run first; `MoneyLimitsSecurityTest` (22 cases, 200 ms each) and the new
+  TM-16 cover it.
+- Reviewer findings: 1 Medium, 5 Low (a wrong generator comment, a vague assertion, a design
+  note on rounding negatives, a wrong zero-exponent boundary in the orchestrator's TASKS.md
+  note, `precision()` cost on huge unscaled values).
+- Security findings: 1 Medium, 3 Low (deep `Computed` nesting, record `toString` in logs,
+  `precision()` cost); all recorded in TASKS.md for later cards.
+- Rejected: nothing from agents. The orchestrator's own TASKS.md note had two wrong cut-offs
+  (`0E+11` for amounts, `0E+5` for rates); the reviewer caught the first and a jshell probe
+  the second.
+- Rules conflict: `.claude/rules/java-coding.md` said HALF_EVEN while the design, the card and
+  the CMS rounding all say half up. The implementer followed the design and escalated; the
+  director chose the new wording, with "(per event, design section 6)" added at the
+  orchestrator's suggestion.
+- CI: green on the first run, with the Maven distribution from the T-011 cache.
+- Interview note: "Two reviewers found the same slow-input bug on their own, which made the
+  fix an easy call: check the size of a number before doing arithmetic with it."
