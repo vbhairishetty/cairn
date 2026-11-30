@@ -65,7 +65,7 @@ public class JobRepository {
             update jobs.job
             set status = 'running', attempts = attempts + 1, locked_at = :now,
               locked_by = :workerId, updated_at = :now
-            where id = (
+            where status = 'queued' and id = (
               select id from jobs.job
               where status = 'queued' and next_run_at <= :now and type in (:types)
               order by next_run_at, created_at

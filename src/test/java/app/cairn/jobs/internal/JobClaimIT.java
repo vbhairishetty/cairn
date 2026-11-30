@@ -5,7 +5,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import app.cairn.jobs.JobQueue;
 import app.cairn.jobs.JobType;
+import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -18,6 +21,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @JobsIntegrationTest
 class JobClaimIT {
@@ -29,6 +34,7 @@ class JobClaimIT {
   @Autowired private JobsProperties properties;
   @Autowired private MutableClock clock;
   @Autowired private JdbcClient jdbc;
+  @Autowired private PlatformTransactionManager transactions;
 
   @BeforeEach
   void cleanQueue() {
@@ -59,6 +65,49 @@ class JobClaimIT {
                 .query(Integer.class)
                 .single())
         .isEqualTo(JOB_COUNT);
+  }
+
+  @Test
+  void claimSkipsARowLockedByAnotherTransaction() throws Exception {
+    UUID first = jobs.enqueue(JobType.EXTRACT, UUID.randomUUID());
+    clock.advance(Duration.ofSeconds(1));
+    UUID second = jobs.enqueue(JobType.EXTRACT, UUID.randomUUID());
+    CountDownLatch locked = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    ExecutorService pool = Executors.newFixedThreadPool(2);
+    Future<?> holder = pool.submit(() -> holdRowLock(first, locked, release));
+    assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
+
+    Future<Optional<ClaimedJob>> claim =
+        pool.submit(
+            () -> repository.claimNext("worker-a", clock.instant(), Set.of(JobType.EXTRACT)));
+
+    try {
+      assertThat(claim)
+          .succeedsWithin(Duration.ofSeconds(2))
+          .satisfies(claimed -> assertThat(claimed.orElseThrow().id()).isEqualTo(second));
+    } finally {
+      release.countDown();
+      holder.get(10, TimeUnit.SECONDS);
+      pool.shutdownNow();
+    }
+  }
+
+  // Locks the row in its own transaction, as another worker mid-claim would, until released.
+  private void holdRowLock(UUID id, CountDownLatch locked, CountDownLatch release) {
+    new TransactionTemplate(transactions)
+        .executeWithoutResult(status -> {
+          jdbc.sql("select id from jobs.job where id = :id for update")
+              .param("id", id)
+              .query(UUID.class)
+              .single();
+          locked.countDown();
+          try {
+            release.await(30, TimeUnit.SECONDS);
+          } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+          }
+        });
   }
 
   private JobWorker worker(String id, ScriptedJobHandler handler) {
