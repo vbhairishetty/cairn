@@ -77,8 +77,11 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
   their values in `toString`; never log them or put them in exception text, and include fixture
   amounts and assumption labels in the values `LogPrivacyTest` scans for.
 - First mapper that builds `Money` from a `BigDecimal` with an exponent (T-005 round 2 note):
-  zero with a large positive exponent (`0E+11` and up) counts as 11 or more integer digits and is
-  rejected; normalize such zeros before calling `Money.of` if they can occur.
+  zero with a positive exponent of 10 or more (`0E+10` and up) counts as 11 or more integer
+  digits and is rejected (a rate rejects `0E+5` and up); normalize such zeros before calling
+  `Money.of` if they can occur. Also (security S4, Low): `precision()` costs about 0.1 to 0.3 s
+  on a BigDecimal with a million-digit unscaled value; if a mapper can build such values, add a
+  `unscaledValue().bitLength()` pre-check. Text input is already capped at 32 characters.
 - Rules loader card (T-007 security review, proposed TM-09a): parse rules YAML safely into typed
   records (SafeConstructor or Jackson YAML, no tags, no aliases, code-point limit, unknown
   fields rejected); amounts must be quoted strings parsed to `BigDecimal`; dates as `LocalDate`;
