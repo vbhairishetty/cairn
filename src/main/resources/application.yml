@@ -19,3 +19,18 @@ spring:
 server:
   # Local only by default (security rules); T-014 adds the startup check and tests.
   address: 127.0.0.1
+
+logging:
+  level:
+    # These resolvers log a WARN that echoes the client's request values (T-013 security S3).
+    # The response body is unchanged; error bodies belong to T-014.
+    org.springframework.web.servlet.mvc.support.DefaultHandlerExceptionResolver: ERROR
+    org.springframework.web.servlet.mvc.annotation.ResponseStatusExceptionResolver: ERROR
+    org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver: ERROR
+  structured:
+    format:
+      console: logstash
+    json:
+      customizer: app.cairn.web.internal.logging.ScrubbingJsonCustomizer
+      stacktrace:
+        printer: app.cairn.web.internal.logging.ScrubbingStackTracePrinter
