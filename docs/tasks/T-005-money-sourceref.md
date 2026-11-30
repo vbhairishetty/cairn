@@ -1,7 +1,7 @@
 ---
 id: T-005
 title: Add the Money and SourceRef value types
-status: READY
+status: IN_PROGRESS
 complexity: medium
 risk: high
 agent: sde2-implementer

@@ -13,13 +13,13 @@ cards (DRAFT to READY) in `/plan-day`.
 | T-002 | Modularity test and module root packages for all modules | sde1-implementer | DONE (PR #13) | T-001 |
 | T-003 | `docker-compose.yml` (Postgres with pgvector, ports on `127.0.0.1` only) and first Flyway migration | sde1-implementer (medium risk: TM-07, credentials) | DONE (PR #14) | T-001 |
 | T-004 | CI workflow: build, gates, CodeQL, dependency review; Dependabot config; jqwik behavioral check | sde1-implementer | DONE (PR #7) | T-001, T-009 |
-| T-005 | `common.Money` and `SourceRef` value types with property tests | sde2-implementer | READY | T-002 |
+| T-005 | `common.Money` and `SourceRef` value types with property tests | sde2-implementer | IN_PROGRESS | T-002 |
 | T-006 | Golden JSON for the first SBC fixture and `cairn-plan-v1.json` schema, checked by hand | orchestrator | READY (needs public SBC PDFs) | - |
 | T-007 | Find and cite the CMS coverage-example claim data; draft `sbc-coverage-examples.yaml` | orchestrator | DONE (PR #6) | - |
 | T-008 | README and Apache-2.0 license | junior-implementer | DONE (PR #3) | T-001 |
 | T-009 | Remove jqwik, ban it in the build, reword rule 5 | sde1-implementer | DONE (PR #4) | T-001 |
 | T-010 | Retry the Maven wrapper download in CI | sde1-implementer | DONE (PR #11, #12) | T-004 |
-| T-011 | Reuse a verified Maven distribution in CI | sde1-implementer | IN_PROGRESS | T-010 |
+| T-011 | Reuse a verified Maven distribution in CI | sde1-implementer | DONE (PR #15) | T-010 |
 
 ## Day 2 onward
 
@@ -70,6 +70,18 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
   MAVEN_USER_HOME` at the top, so a caller's wrapper credentials cannot send it to the network
   (security S5); optionally split the Maven zip cache into `actions/cache/restore` and
   `actions/cache/save` so a failing job still saves the verified zip (review R2, director call).
+- First card that maps `SourceRef` to or from JSON (T-005 security review S2, Low): cap the
+  nesting depth of `Computed` (Jackson `StreamReadConstraints.maxNestingDepth` or a depth check),
+  so deep input is rejected with a 400 or IAE, not a `StackOverflowError`.
+- Log-privacy test card (T-005 security review S3, Low): `Money` and `SourceRef` records print
+  their values in `toString`; never log them or put them in exception text, and include fixture
+  amounts and assumption labels in the values `LogPrivacyTest` scans for.
+- First mapper that builds `Money` from a `BigDecimal` with an exponent (T-005 round 2 note):
+  zero with a positive exponent of 10 or more (`0E+10` and up) counts as 11 or more integer
+  digits and is rejected (a rate rejects `0E+4` and up; probed); normalize such zeros before calling
+  `Money.of` if they can occur. Also (security S4, Low): `precision()` costs about 0.1 to 0.3 s
+  on a BigDecimal with a million-digit unscaled value; if a mapper can build such values, add a
+  `unscaledValue().bitLength()` pre-check. Text input is already capped at 32 characters.
 - Rules loader card (T-007 security review, proposed TM-09a): parse rules YAML safely into typed
   records (SafeConstructor or Jackson YAML, no tags, no aliases, code-point limit, unknown
   fields rejected); amounts must be quoted strings parsed to `BigDecimal`; dates as `LocalDate`;

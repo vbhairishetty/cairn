@@ -22,10 +22,10 @@ rewritten except to correct a factual error.
 
 | Measure | Count |
 | --- | --- |
-| Tasks merged | 8 |
-| Review rounds (total) | 30 |
-| Reviewer findings (High / Medium / Low) | 1 / 26 / 77 |
-| Security findings (High / Medium / Low) | 0 / 6 / 31 |
+| Tasks merged | 9 |
+| Review rounds (total) | 33 |
+| Reviewer findings (High / Medium / Low) | 1 / 26 / 82 |
+| Security findings (High / Medium / Low) | 0 / 6 / 36 |
 | Agent outputs rejected by the orchestrator | 1 |
 | CI failures after local gates passed | 4 |
 
@@ -322,3 +322,33 @@ rewritten except to correct a factual error.
 - Interview note: "Every round the reviewers found another way Docker Compose could expose
   the database without touching the file the test read, so the guard ended up rejecting
   anything it could not prove safe."
+
+### T-011: Reuse a verified Maven distribution in CI (2026-11-26)
+- Pull request: https://github.com/vbhairishetty/cairn/pull/15
+- Implementer: sde1-implementer (Sonnet); rounds: 3
+- Most important finding (implementer, round 1): the card assumed the zip could ride
+  setup-java's Maven cache. setup-java saves only on a key miss, and `main` already held the
+  current key, so the zip would never have been saved until `pom.xml` changed. The
+  implementer proved this from the setup-java source at the pinned SHA and `gh cache list`.
+  The director approved one new action, `actions/cache` v5.1.0 pinned by SHA, for the zip
+  only.
+- Reviewer findings: 5 Low (an override comment that pointed at a setting no workflow uses,
+  save-only-on-success, a missing recovery note, a misleading shim error, out-of-scope
+  close-out docs on the branch). Probes ran on macOS and Debian.
+- Security findings: 5 Low.
+  - S1: cache restores untar with `-P`, so a poisoned entry is not confined to its path and
+    could overwrite workspace files before the hash check. The orchestrator had told the
+    director a poisoned cache "can't do harm"; that was corrected, and TM-15 now rests on
+    "only merged code on `main` writes main-scope caches".
+  - The stub test is now committed (`scripts/ci/test-maven-download-with-retry.sh`, 48
+    checks); the URL check rejects `%`, `?`, `#` and `@`.
+  - Deferred in TASKS.md: unset the wrapper credential variables in the test (S5), and an
+    optional restore/save split (review R2).
+- Rejected: nothing from agents.
+- CI: green on the first run. Criterion 6: runs 45747443591 and 45747443749, attempt 1
+  downloaded and saved the zip, attempt 2 used the verified cache in all three Maven jobs.
+- Director decisions: write T-011; add `actions/cache`; push the workflow change once
+  security passed.
+- Interview note: "The fix for a rate limit turned out to be a cache question, and the
+  implementer caught that the obvious cache would never have saved anything, by reading the
+  action's source instead of trusting the card."
