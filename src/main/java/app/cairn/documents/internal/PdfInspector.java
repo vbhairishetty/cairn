@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -25,7 +26,8 @@ import org.slf4j.LoggerFactory;
  * Opens a PDF with PDFBox under a time limit and a memory cap, and counts its pages. Each parse
  * runs on its own thread so a hostile file cannot hold the request past the limit. PDFBox does not
  * stop when interrupted, so a timed-out parse keeps its thread until it returns; at most {@code
- * maxLiveParses} such threads exist, and past that new files are refused as busy without parsing.
+ * maxLiveParses} such threads exist. At the cap an upload waits, in arrival order and for at most
+ * {@code slotWait}, for one to return; if none does it is refused as busy without parsing.
  */
 final class PdfInspector implements AutoCloseable {
 
@@ -44,28 +46,38 @@ final class PdfInspector implements AutoCloseable {
   private final int maxPages;
   private final Duration timeout;
   private final int maxLiveParses;
+  private final Duration slotWait;
   private final PageCounter counter;
-  private final AtomicInteger live = new AtomicInteger();
+  // One permit per live parse; fair, so waiting uploads are served in arrival order.
+  private final Semaphore slots;
+  private final AtomicInteger waiting = new AtomicInteger();
   private final AtomicInteger threadNumber = new AtomicInteger();
   private final Set<Thread> liveThreads = ConcurrentHashMap.newKeySet();
 
-  PdfInspector(int maxPages, Duration timeout, int maxLiveParses, Path scratchDirectory) {
-    this(maxPages, timeout, maxLiveParses, new PdfBoxPageCounter(scratchDirectory));
+  PdfInspector(
+      int maxPages, Duration timeout, int maxLiveParses, Duration slotWait, Path scratchDirectory) {
+    this(maxPages, timeout, maxLiveParses, slotWait, new PdfBoxPageCounter(scratchDirectory));
   }
 
-  PdfInspector(int maxPages, Duration timeout, int maxLiveParses, PageCounter counter) {
+  PdfInspector(
+      int maxPages, Duration timeout, int maxLiveParses, Duration slotWait, PageCounter counter) {
     if (maxLiveParses < 1) {
       throw new IllegalArgumentException("maxLiveParses must be at least 1");
     }
     this.maxPages = maxPages;
     this.timeout = Objects.requireNonNull(timeout, "timeout");
     this.maxLiveParses = maxLiveParses;
+    this.slotWait = Objects.requireNonNull(slotWait, "slotWait");
+    if (slotWait.isNegative()) {
+      throw new IllegalArgumentException("slotWait must not be negative");
+    }
+    this.slots = new Semaphore(maxLiveParses, true);
     this.counter = Objects.requireNonNull(counter, "counter");
   }
 
   PdfInspection inspect(Path file) {
-    if (!reserve()) {
-      log.warn("pdf parser busy liveParses={}", live.get());
+    if (!acquireSlot()) {
+      log.warn("pdf parser busy liveParses={}", liveParses());
       return new PdfInspection.Refused(RejectionReason.PARSER_BUSY);
     }
     CompletableFuture<PdfInspection> result = new CompletableFuture<>();
@@ -87,7 +99,12 @@ final class PdfInspector implements AutoCloseable {
 
   /** Parses that have started and whose threads have not returned, timed out or not. */
   int liveParses() {
-    return live.get();
+    return maxLiveParses - slots.availablePermits();
+  }
+
+  /** Uploads waiting for a free parse. */
+  int waitingForSlot() {
+    return waiting.get();
   }
 
   @Override
@@ -95,19 +112,20 @@ final class PdfInspector implements AutoCloseable {
     liveThreads.forEach(Thread::interrupt);
   }
 
-  private boolean reserve() {
-    while (true) {
-      int current = live.get();
-      if (current >= maxLiveParses) {
-        return false;
-      }
-      if (live.compareAndSet(current, current + 1)) {
-        return true;
-      }
+  /** Waits up to the slot wait; an interrupt ends the wait at once and takes no slot. */
+  private boolean acquireSlot() {
+    waiting.incrementAndGet();
+    try {
+      return slots.tryAcquire(slotWait.toNanos(), TimeUnit.NANOSECONDS);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      return false;
+    } finally {
+      waiting.decrementAndGet();
     }
   }
 
-  // The reservation is released only when the thread returns, never on a timeout.
+  // The slot is released only when the thread returns, never on a timeout.
   private Thread start(Path file, CompletableFuture<PdfInspection> result) {
     Thread thread =
         new Thread(
@@ -119,7 +137,7 @@ final class PdfInspector implements AutoCloseable {
                 result.completeExceptionally(e);
               } finally {
                 liveThreads.remove(Thread.currentThread());
-                live.decrementAndGet();
+                slots.release();
               }
             },
             "pdf-inspect-" + threadNumber.incrementAndGet());
@@ -129,7 +147,7 @@ final class PdfInspector implements AutoCloseable {
       thread.start();
     } catch (RuntimeException | Error e) {
       liveThreads.remove(thread);
-      live.decrementAndGet();
+      slots.release();
       throw e;
     }
     return thread;

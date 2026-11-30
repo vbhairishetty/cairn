@@ -19,6 +19,7 @@ class DocumentsConfiguration {
         properties.maxPages(),
         properties.parseTimeout(),
         properties.maxLiveParses(),
+        properties.parseSlotWait(),
         properties.dataDir());
   }
 }

@@ -9,9 +9,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -38,7 +40,7 @@ class PdfInspectorTest {
   @ParameterizedTest
   @ValueSource(ints = {1, 2, 50})
   void pdfWithinThePageLimitIsAcceptedWithItsPageCount(int pages) throws IOException {
-    inspector = new PdfInspector(50, LIMIT, 2, dir);
+    inspector = new PdfInspector(50, LIMIT, 2, Duration.ZERO, dir);
 
     PdfInspection result = inspector.inspect(write(SyntheticPdfs.withPages(pages)));
 
@@ -47,7 +49,7 @@ class PdfInspectorTest {
 
   @Test
   void pdfWithOneMorePageThanTheLimitIsRefused() throws IOException {
-    inspector = new PdfInspector(50, LIMIT, 2, dir);
+    inspector = new PdfInspector(50, LIMIT, 2, Duration.ZERO, dir);
 
     PdfInspection result = inspector.inspect(write(SyntheticPdfs.withPages(51)));
 
@@ -56,7 +58,7 @@ class PdfInspectorTest {
 
   @Test
   void pdfThatNeedsAUserPasswordIsRefusedAsEncrypted() throws IOException {
-    inspector = new PdfInspector(50, LIMIT, 2, dir);
+    inspector = new PdfInspector(50, LIMIT, 2, Duration.ZERO, dir);
 
     PdfInspection result = inspector.inspect(write(SyntheticPdfs.encryptedWithUserPassword()));
 
@@ -65,7 +67,7 @@ class PdfInspectorTest {
 
   @Test
   void pdfEncryptedWithOnlyAnOwnerPasswordIsRefusedAsEncrypted() throws IOException {
-    inspector = new PdfInspector(50, LIMIT, 2, dir);
+    inspector = new PdfInspector(50, LIMIT, 2, Duration.ZERO, dir);
 
     PdfInspection result = inspector.inspect(write(SyntheticPdfs.encryptedWithOwnerPasswordOnly()));
 
@@ -74,7 +76,7 @@ class PdfInspectorTest {
 
   @Test
   void magicBytesFollowedByGarbageAreRefusedAsNotAPdf() throws IOException {
-    inspector = new PdfInspector(50, LIMIT, 2, dir);
+    inspector = new PdfInspector(50, LIMIT, 2, Duration.ZERO, dir);
 
     PdfInspection result = inspector.inspect(write(SyntheticPdfs.magicBytesThenGarbage()));
 
@@ -83,7 +85,7 @@ class PdfInspectorTest {
 
   @Test
   void pdfWithoutPagesIsRefusedAsNotAPdf() throws IOException {
-    inspector = new PdfInspector(50, LIMIT, 2, dir);
+    inspector = new PdfInspector(50, LIMIT, 2, Duration.ZERO, dir);
 
     PdfInspection result = inspector.inspect(write(SyntheticPdfs.withoutPages()));
 
@@ -97,6 +99,7 @@ class PdfInspectorTest {
             50,
             Duration.ofMillis(100),
             2,
+            Duration.ZERO,
             (file, maxPages) -> {
               release.await(1, TimeUnit.MINUTES);
               return new PdfInspection.Accepted(1);
@@ -115,6 +118,7 @@ class PdfInspectorTest {
             50,
             Duration.ofMillis(100),
             2,
+            Duration.ZERO,
             (file, maxPages) -> {
               try {
                 release.await(1, TimeUnit.MINUTES);
@@ -136,6 +140,7 @@ class PdfInspectorTest {
             50,
             LIMIT,
             2,
+            Duration.ZERO,
             (file, maxPages) -> {
               throw new IOException("synthetic parse failure");
             });
@@ -147,7 +152,7 @@ class PdfInspectorTest {
 
   @Test
   void parserScratchFilesAreRemovedAfterInspection() throws IOException {
-    inspector = new PdfInspector(50, LIMIT, 2, dir);
+    inspector = new PdfInspector(50, LIMIT, 2, Duration.ZERO, dir);
     Path file = write(SyntheticPdfs.withPages(3));
 
     inspector.inspect(file);
@@ -164,7 +169,7 @@ class PdfInspectorTest {
   @Test
   void callAtTheLiveParseCapIsRefusedAsBusyWithoutCallingTheCounter() throws IOException {
     InterruptIgnoringCounter counter = new InterruptIgnoringCounter(release);
-    inspector = new PdfInspector(50, Duration.ofMillis(100), 2, counter);
+    inspector = new PdfInspector(50, Duration.ofMillis(100), 2, Duration.ZERO, counter);
     Path file = write(SyntheticPdfs.withPages(1));
 
     PdfInspection first = inspector.inspect(file);
@@ -180,7 +185,7 @@ class PdfInspectorTest {
   @Test
   void liveParsesNeverExceedTheCap() throws IOException {
     InterruptIgnoringCounter counter = new InterruptIgnoringCounter(release);
-    inspector = new PdfInspector(50, Duration.ofMillis(50), 2, counter);
+    inspector = new PdfInspector(50, Duration.ofMillis(50), 2, Duration.ZERO, counter);
     Path file = write(SyntheticPdfs.withPages(1));
 
     inspector.inspect(file);
@@ -195,7 +200,7 @@ class PdfInspectorTest {
   @Test
   void parsesAreAcceptedAgainOnceTheStuckOnesReturn() throws IOException {
     InterruptIgnoringCounter counter = new InterruptIgnoringCounter(release);
-    inspector = new PdfInspector(50, Duration.ofMillis(100), 2, counter);
+    inspector = new PdfInspector(50, Duration.ofMillis(100), 2, Duration.ZERO, counter);
     Path file = write(SyntheticPdfs.withPages(1));
     inspector.inspect(file);
     inspector.inspect(file);
@@ -205,6 +210,62 @@ class PdfInspectorTest {
     PdfInspection result = inspector.inspect(file);
 
     assertThat(result).isEqualTo(new PdfInspection.Accepted(1));
+  }
+
+  @Test
+  void callThatGetsASlotWithinTheWaitIsParsed() throws Exception {
+    InterruptIgnoringCounter counter = new InterruptIgnoringCounter(release);
+    inspector = new PdfInspector(50, Duration.ofMillis(100), 2, Duration.ofSeconds(30), counter);
+    Path file = write(SyntheticPdfs.withPages(1));
+    inspector.inspect(file);
+    inspector.inspect(file);
+    CompletableFuture<PdfInspection> third =
+        CompletableFuture.supplyAsync(() -> inspector.inspect(file));
+    await().atMost(Duration.ofSeconds(10)).until(() -> inspector.waitingForSlot() == 1);
+
+    release.countDown();
+
+    assertThat(third.get(30, TimeUnit.SECONDS)).isEqualTo(new PdfInspection.Accepted(1));
+    assertThat(counter.calls.get()).isEqualTo(3);
+  }
+
+  @Test
+  void callWhoseWaitExpiresIsRefusedAsBusyWithoutCallingTheCounter() throws IOException {
+    InterruptIgnoringCounter counter = new InterruptIgnoringCounter(release);
+    inspector = new PdfInspector(50, Duration.ofMillis(100), 2, Duration.ofMillis(200), counter);
+    Path file = write(SyntheticPdfs.withPages(1));
+    inspector.inspect(file);
+    inspector.inspect(file);
+    long start = System.nanoTime();
+
+    PdfInspection third = inspector.inspect(file);
+
+    assertThat(third).isEqualTo(new PdfInspection.Refused(RejectionReason.PARSER_BUSY));
+    assertThat(Duration.ofNanos(System.nanoTime() - start))
+        .isGreaterThanOrEqualTo(Duration.ofMillis(200));
+    assertThat(counter.calls.get()).isEqualTo(2);
+  }
+
+  @Test
+  void interruptedWaiterReturnsPromptlyAndLeavesTheCountUnchanged() throws Exception {
+    InterruptIgnoringCounter counter = new InterruptIgnoringCounter(release);
+    inspector = new PdfInspector(50, Duration.ofMillis(100), 2, Duration.ofMinutes(5), counter);
+    Path file = write(SyntheticPdfs.withPages(1));
+    inspector.inspect(file);
+    inspector.inspect(file);
+    AtomicReference<PdfInspection> result = new AtomicReference<>();
+    Thread waiter = new Thread(() -> result.set(inspector.inspect(file)));
+    waiter.start();
+    await().atMost(Duration.ofSeconds(10)).until(() -> inspector.waitingForSlot() == 1);
+
+    waiter.interrupt();
+    waiter.join(Duration.ofSeconds(5));
+
+    assertThat(waiter.isAlive()).isFalse();
+    assertThat(result.get()).isEqualTo(new PdfInspection.Refused(RejectionReason.PARSER_BUSY));
+    assertThat(inspector.liveParses()).isEqualTo(2);
+    assertThat(inspector.waitingForSlot()).isZero();
+    assertThat(counter.calls.get()).isEqualTo(2);
   }
 
   /** Behaves like PDFBox on a bomb: keeps going when interrupted, until the test releases it. */

@@ -32,13 +32,14 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 /** Problem detail text follows the configured limits, not the design defaults. */
 class UploadProblemDetailTest {
 
-  private static final UploadLimits LIMITS = new UploadLimits(5L * 1024 * 1024, 7);
+  private static final UploadLimits LIMITS =
+      new UploadLimits(5L * 1024 * 1024, 7, Duration.ofSeconds(3));
 
   @ParameterizedTest
   @CsvSource({
     "FILE_TOO_LARGE, 413, the file is larger than 5 MB",
     "TOO_MANY_PAGES, 422, the PDF has more than 7 pages",
-    "PARSER_BUSY, 503, other uploads are still being checked; try again shortly"
+    "PARSER_BUSY, 503, other uploads were still being checked after waiting 3 seconds; try again shortly"
   })
   void refusalDetailUsesTheConfiguredLimits(RejectionReason reason, int status, String detail)
       throws Exception {

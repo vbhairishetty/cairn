@@ -57,7 +57,9 @@ class DefaultDocumentStore implements DocumentStore {
     this.files = files;
     this.inspector = inspector;
     this.clock = clock;
-    this.limits = new UploadLimits(properties.maxBytes().toBytes(), properties.maxPages());
+    this.limits =
+        new UploadLimits(
+            properties.maxBytes().toBytes(), properties.maxPages(), properties.parseSlotWait());
   }
 
   @Override

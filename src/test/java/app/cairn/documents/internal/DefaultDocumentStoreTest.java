@@ -84,13 +84,14 @@ class DefaultDocumentStoreTest {
   }
 
   private DefaultDocumentStore storeWith(DocumentRepository repository) {
-    inspector = new PdfInspector(50, Duration.ofSeconds(30), 2, dir);
+    inspector = new PdfInspector(50, Duration.ofSeconds(30), 2, Duration.ZERO, dir);
     return new DefaultDocumentStore(
         repository,
         new LocalFileStore(dir),
         inspector,
         Clock.fixed(Instant.parse("2026-11-30T10:00:00Z"), ZoneOffset.UTC),
-        new DocumentsProperties(dir, DataSize.ofMegabytes(10), 50, Duration.ofSeconds(30), 2));
+        new DocumentsProperties(
+            dir, DataSize.ofMegabytes(10), 50, Duration.ofSeconds(30), 2, Duration.ZERO));
   }
 
   /** A database that went away: every insert fails, and lookups too when asked. */

@@ -18,7 +18,9 @@ import org.springframework.validation.annotation.Validated;
  * @param maxPages most pages an accepted PDF may have
  * @param parseTimeout longest time opening and counting the pages of a PDF may take
  * @param maxLiveParses most parses that may run at once, counting ones that ran past the time limit
- *     and are still running; at the cap new uploads are refused as busy
+ *     and are still running
+ * @param parseSlotWait how long an upload waits for a free parse at the cap before it is refused as
+ *     busy; 0 refuses at once
  */
 @Validated
 @ConfigurationProperties("cairn.documents")
@@ -27,11 +29,17 @@ public record DocumentsProperties(
     @NotNull @DefaultValue("10MB") DataSize maxBytes,
     @Min(1) @DefaultValue("50") int maxPages,
     @NotNull @DefaultValue("30s") Duration parseTimeout,
-    @Min(1) @DefaultValue("2") int maxLiveParses) {
+    @Min(1) @DefaultValue("2") int maxLiveParses,
+    @NotNull @DefaultValue("10s") Duration parseSlotWait) {
 
   @AssertTrue(message = "cairn.documents.max-bytes must be positive")
   public boolean isMaxBytesPositive() {
     return maxBytes == null || maxBytes.toBytes() > 0;
+  }
+
+  @AssertTrue(message = "cairn.documents.parse-slot-wait must not be negative")
+  public boolean isParseSlotWaitNotNegative() {
+    return parseSlotWait == null || !parseSlotWait.isNegative();
   }
 
   @AssertTrue(message = "cairn.documents.parse-timeout must be positive")

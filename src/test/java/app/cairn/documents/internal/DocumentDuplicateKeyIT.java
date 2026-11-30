@@ -13,6 +13,7 @@ import app.cairn.documents.SyntheticPdfs;
 import app.cairn.documents.UploadTestData;
 import java.io.ByteArrayInputStream;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -50,7 +51,8 @@ class DocumentDuplicateKeyIT {
   @BeforeEach
   void startEmpty() {
     data.reset();
-    inspector = new PdfInspector(50, properties.parseTimeout(), 2, properties.dataDir());
+    inspector =
+        new PdfInspector(50, properties.parseTimeout(), 2, Duration.ZERO, properties.dataDir());
   }
 
   @AfterEach

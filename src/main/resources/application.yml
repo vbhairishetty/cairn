@@ -43,9 +43,10 @@ cairn:
     max-bytes: 10MB
     max-pages: 50
     parse-timeout: 30s
-    # Parses still running past the time limit count until they return; at the cap new uploads
-    # are refused as busy.
+    # Parses still running past the time limit count until they return. At the cap an upload
+    # waits up to parse-slot-wait for one to return, then is refused as busy (0 refuses at once).
     max-live-parses: 2
+    parse-slot-wait: 10s
 
 logging:
   level:

@@ -103,7 +103,9 @@ class DocumentController {
           Problems.response(
               HttpStatus.SERVICE_UNAVAILABLE,
               reason.code(),
-              "other uploads are still being checked; try again shortly");
+              "other uploads were still being checked after waiting "
+                  + limits.parseSlotWait().toSeconds()
+                  + " seconds; try again shortly");
     };
   }
 }

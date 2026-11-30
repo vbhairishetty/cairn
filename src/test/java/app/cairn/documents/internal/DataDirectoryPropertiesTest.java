@@ -112,6 +112,23 @@ class DataDirectoryPropertiesTest {
   }
 
   @Test
+  void negativeParseSlotWaitFailsStartup() {
+    runner
+        .withPropertyValues(
+            "cairn.documents.data-dir=" + dir, "cairn.documents.parse-slot-wait=-1s")
+        .run(context -> assertThat(context).hasFailed());
+  }
+
+  @Test
+  void zeroParseSlotWaitMeansRefuseAtOnceAndIsAccepted() {
+    runner
+        .withPropertyValues("cairn.documents.data-dir=" + dir, "cairn.documents.parse-slot-wait=0s")
+        .run(context ->
+            assertThat(context.getBean(DocumentsProperties.class).parseSlotWait())
+                .isEqualTo(Duration.ZERO));
+  }
+
+  @Test
   void zeroLiveParsesFailsStartup() {
     runner
         .withPropertyValues("cairn.documents.data-dir=" + dir, "cairn.documents.max-live-parses=0")
