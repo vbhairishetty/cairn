@@ -1,5 +1,6 @@
 package app.cairn.web.internal;
 
+import app.cairn.documents.DocumentStore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
@@ -22,6 +24,12 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
   private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
+  private final DocumentStore documents;
+
+  ApiExceptionHandler(DocumentStore documents) {
+    this.documents = documents;
+  }
+
   /** Spring raises this when the multipart body passes the configured size limit. */
   @Override
   protected ResponseEntity<Object> handleMaxUploadSizeExceededException(
@@ -30,9 +38,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
       HttpStatusCode status,
       WebRequest request) {
     return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE)
-        .body(
-            Problems.problem(
-                HttpStatus.CONTENT_TOO_LARGE, "file_too_large", "the file is larger than 10 MB"));
+        .body(Problems.fileTooLarge(documents.limits()));
   }
 
   /** Adds a code to the problem details Spring builds for standard MVC errors. */
@@ -42,9 +48,17 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     ResponseEntity<Object> response =
         super.handleExceptionInternal(ex, body, headers, status, request);
     if (response != null && response.getBody() instanceof ProblemDetail problem) {
-      problem.setProperty(Problems.CODE, codeFor(response.getStatusCode()));
+      problem.setProperty(Problems.CODE, Problems.codeFor(response.getStatusCode()));
     }
     return response;
+  }
+
+  /** A body that is not valid multipart, such as one cut short, is the client's error. */
+  @ExceptionHandler(MultipartException.class)
+  ResponseEntity<ProblemDetail> unreadableMultipart(MultipartException ex) {
+    log.info("multipart body unreadable");
+    return Problems.response(
+        HttpStatus.BAD_REQUEST, Problems.INVALID_REQUEST, "the multipart body could not be read");
   }
 
   @ExceptionHandler(Exception.class)
@@ -53,15 +67,5 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     log.error("request failed errorType={}", ex.getClass().getName());
     return Problems.response(
         HttpStatus.INTERNAL_SERVER_ERROR, Problems.INTERNAL_ERROR, "the request failed");
-  }
-
-  private static String codeFor(HttpStatusCode status) {
-    if (status.value() == HttpStatus.NOT_FOUND.value()) {
-      return "not_found";
-    }
-    if (status.value() == HttpStatus.CONTENT_TOO_LARGE.value()) {
-      return "file_too_large";
-    }
-    return status.is4xxClientError() ? Problems.INVALID_REQUEST : Problems.INTERNAL_ERROR;
   }
 }

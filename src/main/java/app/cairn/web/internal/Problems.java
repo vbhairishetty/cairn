@@ -1,6 +1,8 @@
 package app.cairn.web.internal;
 
+import app.cairn.documents.UploadLimits;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 
@@ -10,6 +12,9 @@ final class Problems {
   static final String CODE = "code";
   static final String INVALID_REQUEST = "invalid_request";
   static final String INTERNAL_ERROR = "internal_error";
+  static final String FILE_TOO_LARGE = "file_too_large";
+
+  private static final long MEGABYTE = 1024L * 1024;
 
   private Problems() {}
 
@@ -21,5 +26,27 @@ final class Problems {
 
   static ResponseEntity<ProblemDetail> response(HttpStatus status, String code, String detail) {
     return ResponseEntity.status(status).body(problem(status, code, detail));
+  }
+
+  static ProblemDetail fileTooLarge(UploadLimits limits) {
+    return problem(
+        HttpStatus.CONTENT_TOO_LARGE,
+        FILE_TOO_LARGE,
+        "the file is larger than " + size(limits.maxBytes()));
+  }
+
+  /** The code for an error that has no more specific one, chosen by its status. */
+  static String codeFor(HttpStatusCode status) {
+    if (status.value() == HttpStatus.NOT_FOUND.value()) {
+      return "not_found";
+    }
+    if (status.value() == HttpStatus.CONTENT_TOO_LARGE.value()) {
+      return FILE_TOO_LARGE;
+    }
+    return status.is4xxClientError() ? INVALID_REQUEST : INTERNAL_ERROR;
+  }
+
+  private static String size(long bytes) {
+    return bytes % MEGABYTE == 0 ? bytes / MEGABYTE + " MB" : bytes + " bytes";
   }
 }

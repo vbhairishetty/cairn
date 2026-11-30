@@ -11,7 +11,7 @@ class ApiExceptionHandlerTest {
   @Test
   void unexpectedErrorIsA500ProblemWithoutTheExceptionMessage() {
     ResponseEntity<ProblemDetail> response =
-        new ApiExceptionHandler()
+        new ApiExceptionHandler(null)
             .unexpected(new IllegalStateException("/Users/someone/data/secret.pdf failed"));
 
     assertThat(response.getStatusCode().value()).isEqualTo(500);

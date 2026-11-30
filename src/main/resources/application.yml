@@ -14,6 +14,9 @@ spring:
       max-file-size: ${cairn.documents.max-bytes}
       # Room for the kind field and multipart headers on top of the file.
       max-request-size: 11MB
+      # Parts are buffered in an owner-only folder the documents module creates in the data
+      # directory, not in the system temp folder.
+      location: ${cairn.documents.data-dir}/multipart
   datasource:
     url: ${CAIRN_DB_URL:jdbc:postgresql://127.0.0.1:5432/cairn}
     username: ${CAIRN_DB_USER:cairn}
@@ -40,6 +43,9 @@ cairn:
     max-bytes: 10MB
     max-pages: 50
     parse-timeout: 30s
+    # Parses still running past the time limit count until they return; at the cap new uploads
+    # are refused as busy.
+    max-live-parses: 2
 
 logging:
   level:

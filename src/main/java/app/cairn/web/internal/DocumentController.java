@@ -1,8 +1,10 @@
 package app.cairn.web.internal;
 
 import app.cairn.documents.DocumentKind;
+import app.cairn.documents.DocumentStore;
 import app.cairn.documents.RejectionReason;
 import app.cairn.documents.StoreResult;
+import app.cairn.documents.UploadLimits;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Optional;
@@ -26,9 +28,11 @@ import org.springframework.web.multipart.MultipartFile;
 class DocumentController {
 
   private final DocumentUploads uploads;
+  private final DocumentStore documents;
 
-  DocumentController(DocumentUploads uploads) {
+  DocumentController(DocumentUploads uploads, DocumentStore documents) {
     this.uploads = uploads;
+    this.documents = documents;
   }
 
   @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -76,23 +80,30 @@ class DocumentController {
     }
   }
 
-  private static ResponseEntity<ProblemDetail> rejected(RejectionReason reason) {
+  private ResponseEntity<ProblemDetail> rejected(RejectionReason reason) {
+    UploadLimits limits = documents.limits();
     return switch (reason) {
       case FILE_TOO_LARGE ->
-          Problems.response(
-              HttpStatus.CONTENT_TOO_LARGE, reason.code(), "the file is larger than 10 MB");
+          ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).body(Problems.fileTooLarge(limits));
       case NOT_A_PDF ->
           Problems.response(
               HttpStatus.UNSUPPORTED_MEDIA_TYPE, reason.code(), "the file is not a readable PDF");
       case TOO_MANY_PAGES ->
           Problems.response(
-              HttpStatus.UNPROCESSABLE_CONTENT, reason.code(), "the PDF has more than 50 pages");
+              HttpStatus.UNPROCESSABLE_CONTENT,
+              reason.code(),
+              "the PDF has more than " + limits.maxPages() + " pages");
       case ENCRYPTED_PDF ->
           Problems.response(
               HttpStatus.UNPROCESSABLE_CONTENT, reason.code(), "the PDF is encrypted");
       case PARSE_TIMEOUT ->
           Problems.response(
               HttpStatus.UNPROCESSABLE_CONTENT, reason.code(), "the PDF took too long to open");
+      case PARSER_BUSY ->
+          Problems.response(
+              HttpStatus.SERVICE_UNAVAILABLE,
+              reason.code(),
+              "other uploads are still being checked; try again shortly");
     };
   }
 }
