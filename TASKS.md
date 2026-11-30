@@ -123,8 +123,10 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
   bean is in `jobs.internal.JobsConfiguration`; move it to application-level configuration
   instead of defining a second one, which would fail startup.
 - Extract card (T-013 round 2): the `JobHandler` runs on its own thread under the worker's
-  5-minute limit and must enforce its own 30-second parse timeout (`parse_timeout`) and be
-  idempotent, because a call that ignores the interrupt can overlap its retry.
+  5-minute limit (a call past it fails with `parse_timeout`, and at most 2 such calls may still
+  be running before the worker stops claiming). It must enforce its own 30-second parse timeout
+  and be safe to run concurrently with itself for the same document, because a call that
+  ignores the interrupt can still be running (T-013 security S6).
 - Rules loader card (T-007 security review, proposed TM-09a): parse rules YAML safely into typed
   records (SafeConstructor or Jackson YAML, no tags, no aliases, code-point limit, unknown
   fields rejected); amounts must be quoted strings parsed to `BigDecimal`; dates as `LocalDate`;
