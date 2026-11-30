@@ -12,8 +12,8 @@ to change, test and, if ever needed, split.
 - Everything else lives under `<module>.internal` and must not be referenced from another
   module. Spring Modulith treats subpackages as internal, and the verify test fails the build
   if another module reaches into them.
-- `common` holds shared value types only (`Money`, `SourceRef`, `Service`, `Network`,
-  `LimitTier`, `CoverageTier`).
+- `common` holds shared value types (`Money`, `SourceRef`, `Service`, `Network`,
+  `LimitTier`, `CoverageTier`) and the `LogContext` logging helper (director, 2026-11-30).
   It has no Spring beans, no database access and no dependencies on other modules.
 
 ## Allowed dependencies
