@@ -23,7 +23,7 @@ cards (DRAFT to READY) in `/plan-day`.
 | T-012 | Upload endpoint with limits, generated storage and SHA-256 dedupe | sde2-implementer | READY | T-003, T-005, T-013 |
 | T-013 | Job queue and worker with `SKIP LOCKED`, leases and retries | sde2-implementer | IN_REVIEW | T-003 |
 | T-014 | Local-network defenses: bind address, Host check, CSRF and security headers | sde1-implementer | READY | T-012 |
-| T-015 | JSON logs with scrubbing and `LogPrivacyTest` | sde1-implementer | IN_PROGRESS | - |
+| T-015 | JSON logs with scrubbing and `LogPrivacyTest` | sde1-implementer | IN_REVIEW | - |
 
 ## Day 2 onward
 
@@ -141,6 +141,15 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
 - Next card touching `JobWorker` (T-013 review R8, Low): count a handler call before `submit`
   (and give it back on cancel-before-start) so the stuck-call cap cannot be exceeded by one call
   in the window where a thread starts just as its time limit expires.
+- Next card touching the test logging setup (T-015 reviews, Low): limit Jupiter extension
+  autodetection to `app.cairn.LogPrivacyRunExtension` with
+  `junit.jupiter.extensions.autodetection.include` and pin it in `BuildConfigurationTest`
+  (security S6); implement `AutoCloseable` instead of the deprecated `CloseableResource` in
+  `LogPrivacyRunExtension` (L1); fix the `LogPrivacyTest` Javadoc that names
+  `LogPrivacyListener` (L2); import `java.util.Properties` in `JsonLogFormatTest` (L5). Output
+  after the Jupiter engine ends (context shutdown) and before the first class is not scanned
+  (L3, record in TM-08 if it starts carrying values). Watch the first CI run: the OS user name
+  check could match a short CI user name such as `runner` (L4).
 - Rules loader card (T-007 security review, proposed TM-09a): parse rules YAML safely into typed
   records (SafeConstructor or Jackson YAML, no tags, no aliases, code-point limit, unknown
   fields rejected); amounts must be quoted strings parsed to `BigDecimal`; dates as `LocalDate`;
