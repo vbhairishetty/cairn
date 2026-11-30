@@ -1,7 +1,7 @@
 ---
 id: T-006
 title: Add the first public SBC fixture, its golden JSON and the plan schema
-status: IN_REVIEW
+status: DONE
 complexity: medium
 risk: high
 agent: orchestrator
