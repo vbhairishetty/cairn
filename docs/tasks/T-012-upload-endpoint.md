@@ -1,7 +1,7 @@
 ---
 id: T-012
 title: Add the upload endpoint with limits, generated storage and SHA-256 dedupe
-status: READY
+status: IN_PROGRESS
 complexity: high
 risk: high
 agent: sde2-implementer

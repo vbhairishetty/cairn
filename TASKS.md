@@ -20,7 +20,7 @@ cards (DRAFT to READY) in `/plan-day`.
 | T-009 | Remove jqwik, ban it in the build, reword rule 5 | sde1-implementer | DONE (PR #4) | T-001 |
 | T-010 | Retry the Maven wrapper download in CI | sde1-implementer | DONE (PR #11, #12) | T-004 |
 | T-011 | Reuse a verified Maven distribution in CI | sde1-implementer | DONE (PR #15) | T-010 |
-| T-012 | Upload endpoint with limits, generated storage and SHA-256 dedupe | sde2-implementer | READY | T-003, T-005, T-013 |
+| T-012 | Upload endpoint with limits, generated storage and SHA-256 dedupe | sde2-implementer | IN_PROGRESS | T-003, T-005, T-013 |
 | T-013 | Job queue and worker with `SKIP LOCKED`, leases and retries | sde2-implementer | DONE (PR #18) | T-003 |
 | T-014 | Local-network defenses: bind address, Host check, CSRF and security headers | sde1-implementer | READY | T-012 |
 | T-015 | JSON logs with scrubbing and `LogPrivacyTest` | sde1-implementer | IN_REVIEW | - |
