@@ -14,12 +14,16 @@ cards (DRAFT to READY) in `/plan-day`.
 | T-003 | `docker-compose.yml` (Postgres with pgvector, ports on `127.0.0.1` only) and first Flyway migration | sde1-implementer (medium risk: TM-07, credentials) | DONE (PR #14) | T-001 |
 | T-004 | CI workflow: build, gates, CodeQL, dependency review; Dependabot config; jqwik behavioral check | sde1-implementer | DONE (PR #7) | T-001, T-009 |
 | T-005 | `common.Money` and `SourceRef` value types with property tests | sde2-implementer | DONE (PR #16) | T-002 |
-| T-006 | Golden JSON for the first SBC fixture and `cairn-plan-v1.json` schema, checked by hand | orchestrator | IN_REVIEW | - |
+| T-006 | Golden JSON for the first SBC fixture and `cairn-plan-v1.json` schema, checked by hand | orchestrator | DONE (PR #17) | - |
 | T-007 | Find and cite the CMS coverage-example claim data; draft `sbc-coverage-examples.yaml` | orchestrator | DONE (PR #6) | - |
 | T-008 | README and Apache-2.0 license | junior-implementer | DONE (PR #3) | T-001 |
 | T-009 | Remove jqwik, ban it in the build, reword rule 5 | sde1-implementer | DONE (PR #4) | T-001 |
 | T-010 | Retry the Maven wrapper download in CI | sde1-implementer | DONE (PR #11, #12) | T-004 |
 | T-011 | Reuse a verified Maven distribution in CI | sde1-implementer | DONE (PR #15) | T-010 |
+| T-012 | Upload endpoint with limits, generated storage and SHA-256 dedupe | sde2-implementer | READY | T-003, T-005, T-013 |
+| T-013 | Job queue and worker with `SKIP LOCKED`, leases and retries | sde2-implementer | IN_REVIEW | T-003 |
+| T-014 | Local-network defenses: bind address, Host check, CSRF and security headers | sde1-implementer | READY | T-012 |
+| T-015 | JSON logs with scrubbing and `LogPrivacyTest` | sde1-implementer | READY | - |
 
 ## Day 2 onward
 
@@ -110,6 +114,33 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
   such as `x.Pdf` that `.gitignore` misses on Linux (T-006 review N2).
   Also report a non-200 response from the fetch script clearly (`--write-out '%{http_code}'`):
   a 3xx now fails closed but shows up as a SHA-256 mismatch on an empty body (T-006 security N1).
+- T-014 and T-015 (T-013 security S3, Low): Spring's default 400 for a malformed path value
+  (for example `GET /api/v1/jobs/not-a-uuid`) is not a problem detail, echoes the path, and
+  `DefaultHandlerExceptionResolver` logs a WARN with the client's value. Turn on MVC problem
+  details, handle `MethodArgumentTypeMismatchException` without logging the value, cover it in
+  `ErrorResponseTest` and `LogPrivacyTest`, and include `/api/v1/jobs/{id}` in the Host-check test.
+- Second card that needs a `java.time.Clock` (T-013 review R4, Low): the app's only `Clock`
+  bean is in `jobs.internal.JobsConfiguration`; move it to application-level configuration
+  instead of defining a second one, which would fail startup.
+- Extract card (T-013 round 2): the `JobHandler` runs on its own thread under the worker's
+  5-minute limit (a call past it fails with `parse_timeout`, and at most 2 such calls may still
+  be running before the worker stops claiming). It must enforce its own 30-second parse timeout
+  and be safe to run concurrently with itself for the same document, because a call that
+  ignores the interrupt can still be running (T-013 security S6).
+- Delete-all card (T-013 security S7, Low): when `JobQueue.awaitIdle` is false, refuse the wipe
+  (`409`) and tell the user to restart Cairn; never wipe while a handler call is live. Add a
+  `DeleteAllSecurityTest` case with a live spinning handler (refused, and no rows written after
+  a wipe), and add "a handler call still live at delete time" to TM-13.
+- Pipeline status or UI card (T-013 security S7, Low): when the worker is at its stuck-call cap,
+  show a "worker stalled, restart Cairn" state instead of leaving uploads silently `queued`, and
+  have the stuck log line say "restart Cairn to recover" (counts only).
+- Dockerfile and app-in-Compose card (T-013 review R10, Low): stopping the worker can take up to
+  twice `cairn.jobs.stop-wait` (30 s by default), but Docker's default stop grace period is 10 s,
+  so set `stop_grace_period` above that or lower `stop-wait`; otherwise a killed job waits out
+  its 10-minute lease and is charged an attempt.
+- Next card touching `JobWorker` (T-013 review R8, Low): count a handler call before `submit`
+  (and give it back on cancel-before-start) so the stuck-call cap cannot be exceeded by one call
+  in the window where a thread starts just as its time limit expires.
 - Rules loader card (T-007 security review, proposed TM-09a): parse rules YAML safely into typed
   records (SafeConstructor or Jackson YAML, no tags, no aliases, code-point limit, unknown
   fields rejected); amounts must be quoted strings parsed to `BigDecimal`; dates as `LocalDate`;

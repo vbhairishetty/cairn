@@ -59,3 +59,7 @@ need a second retry mechanism.
 - Follow-ups: Update the dependency table in `.claude/rules/architecture.md` (done with the
   design review edits, pending this ADR's approval). The job queue task card (Day 2) defines
   the interface.
+- Note (2026-11-30, director decision on T-013): the interface was defined as
+  `handle(UUID documentId) -> JobOutcome`, with `JobOutcome` succeeded or failed with a
+  `JobErrorCode`, instead of the `handle(JobContext) -> JobResult` sketched above. The decision
+  itself is unchanged.

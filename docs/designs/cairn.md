@@ -154,7 +154,7 @@ Each module keeps its data in its own Postgres schema and reaches other modules 
 
 **Re-running extraction** (after a parser fix, `POST /api/v1/documents/{id}/reextract`) re-queues the document's existing job (attempts reset to 0). The new run replaces that document's `raw_cell` rows and its plan in one transaction; `raw_cell` rows are never updated, only replaced as a set. The user's confirmations and corrections are kept by key (service, network, or limit kind, tier and network). One is re-applied automatically when the new cell's text equals the old one. Otherwise it becomes a review item that shows the old correction next to the new text.
 
-**Shared types.** `common` holds the value types several modules use: `Money`, `SourceRef`, `Service` (the SBC service rows, section 5), `Network`, `LimitTier` and `CoverageTier`. `SourceRef` has four kinds: `document_cell` (a `raw_cell` id), `user_entered` (the field and when it was entered), `assumption` (a price assumption and its source), and `computed` (the breakdown lines it was built from). `validate` exposes the validated plan as `ValidatedPlan` (limits, cost rules, premiums and coverage examples, each with a `SourceRef`), built from `normalize` data. The engine reads only that. `engine` exposes `UsageProfile`, `PriceAssumptions` and `Estimate`. `jobs` exposes `JobHandler`, `JobContext` and `JobResult`.
+**Shared types.** `common` holds the value types several modules use: `Money`, `SourceRef`, `Service` (the SBC service rows, section 5), `Network`, `LimitTier` and `CoverageTier`. `SourceRef` has four kinds: `document_cell` (a `raw_cell` id), `user_entered` (the field and when it was entered), `assumption` (a price assumption and its source), and `computed` (the breakdown lines it was built from). `validate` exposes the validated plan as `ValidatedPlan` (limits, cost rules, premiums and coverage examples, each with a `SourceRef`), built from `normalize` data. The engine reads only that. `engine` exposes `UsageProfile`, `PriceAssumptions` and `Estimate`. `jobs` exposes `JobQueue`, `JobHandler` (`type()` and `handle(UUID documentId) -> JobOutcome`) and `JobOutcome` (succeeded, or failed with a `JobErrorCode`); see ADR 0003.
 
 | Module (Java package `app.cairn.<module>`) | Job | Key technique you will learn |
 | --- | --- | --- |
@@ -654,6 +654,8 @@ Findings are rated High, Medium or Low as defined in `.claude/rules/security.md`
 
 **Revised Nov 23, 2026 (director decision):** the build ran about four days behind this table, so v0.1.0 moves to Wed Dec 2, 2026 with the same scope. The day table below is the original plan and keeps its order; each day's actual tasks come from `/plan-day` and `TASKS.md`. The slip triggers and cut list still apply, counted against the new date.
 
+**Revised Nov 30, 2026 (director decision):** the slip triggers for Days 3 and 4 had fired, so cut-list items 1 to 3 (Ask Cairn, the red-flag scanner, and dental and vision parsing, keeping manual entry) are cut, and v0.1.0 moves to Fri Dec 11, 2026. The remaining slip triggers re-arm against that date, and the orchestrator reports by the end of Thu Dec 3 if fewer than 2 cards a day are merging, so further cuts are decided early.
+
 *This section is the build plan for the director.* The day is about 10 hours: 6.5 on Cairn (standup, approvals and escalations), 2 on a separate Spring Boot course the director is following (the "Tutorial" column gives timestamps into that course; it is not part of Cairn), and 1.5 for the walkthrough and algorithm practice. The pipeline is built in order (upload, extract, normalize, compute, show), so something works end to end each day. Per-task order and dependencies live in `TASKS.md` and the task cards; this table is the day-level plan.
 
 **Daily rhythm**
@@ -719,6 +721,8 @@ The biggest risk is extraction quality across insurers on Day 3; the plan protec
 | Not advice | Insurance, legal and immigration decisions | Disclaimer in the app and README |
 
 **Cut list, first to go.** Each cut names the "Done means" item or threat test it drops.
+
+Status (Nov 30, 2026): items 1 to 3 are cut. Items 4 and 5 remain on the list.
 
 1. Ask Cairn (drops the prompt-injection threat test, which is marked "not shipped")
 2. Red-flag scanner (drops nothing in "Done means")

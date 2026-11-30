@@ -22,10 +22,10 @@ rewritten except to correct a factual error.
 
 | Measure | Count |
 | --- | --- |
-| Tasks merged | 10 |
-| Review rounds (total) | 35 |
-| Reviewer findings (High / Medium / Low) | 1 / 27 / 87 |
-| Security findings (High / Medium / Low) | 0 / 7 / 39 |
+| Tasks merged | 11 |
+| Review rounds (total) | 37 |
+| Reviewer findings (High / Medium / Low) | 1 / 29 / 98 |
+| Security findings (High / Medium / Low) | 0 / 7 / 45 |
 | Agent outputs rejected by the orchestrator | 1 |
 | CI failures after local gates passed | 4 |
 
@@ -377,3 +377,35 @@ rewritten except to correct a factual error.
 - CI: green on the first run, with the Maven distribution from the T-011 cache.
 - Interview note: "Two reviewers found the same slow-input bug on their own, which made the
   fix an easy call: check the size of a number before doing arithmetic with it."
+
+### T-006: Add the first public SBC fixture, its golden JSON and the plan schema (2026-11-30)
+- Pull request: https://github.com/vbhairishetty/cairn/pull/17
+- Implementer: the orchestrator (card `agent: orchestrator`); rounds: 2
+- Method: no PDF renderer was installed, so the orchestrator rendered the pages and extracted
+  text with Apache PDFBox 3.0.5 from a throwaway Maven repository (jar SHA-1 checked against
+  Maven Central), transcribed the table from the page images into a generator, and checked all
+  130 `source.text` values against the PDF text mechanically. The schema was checked with
+  `jsonschema` 4.23.0 in a throwaway virtualenv, with deliberately broken copies.
+- Director decisions: bare copays ("$15 / visit") are `copay` with `deductible_applies = true`;
+  a single "Emergency room care" row maps to `er_facility`; the director spot-checked five
+  values (all matched).
+- Reviewer findings: 2 Medium, 11 Low.
+  - R1: the fetch script silently skipped a last `MANIFEST` line with no trailing newline and
+    still exited 0. Fixed, and an empty manifest now fails.
+  - R2: the director's single-ER-row mapping conflicts with the design's High scenario and
+    `--er`, which add `er_physician` events; under the missing-rule rule such plans could never
+    be ranked. Recorded in TASKS.md for a director decision before the engine card.
+  - Lows: negative money accepted, dates unchecked with format checking off, `plan_type`
+    "other" not in the design, the "60- day" hyphenation rule unstated, and notes for the
+    parser, normalize, engine and validator cards.
+- Security findings: 6 Low (curlrc and cross-host redirects, PDFs outside `pdf/` not ignored,
+  a resolvable schema `$id`, a misleading 3xx message, mixed-case PDF names on Linux). New
+  TM-17, partly tested; the automated guard is planned for the first golden test card.
+- Rejected: nothing. Docker was down during round 1 (Colima stopped, Docker Desktop paused);
+  the director unpaused it before the full gates ran.
+- CI: green on the first run, with Maven from the T-011 cache.
+- Process: the in-review status was committed before the pull request, so the merge contained
+  every commit (it had missed the last one on T-011 and T-005).
+- Interview note: "The golden file is the answer key the parser will be graded against, so
+  every value carries the exact PDF text it came from, and anything the grammar could not read
+  stayed unparsed instead of being guessed."
