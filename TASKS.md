@@ -127,6 +127,13 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
   be running before the worker stops claiming). It must enforce its own 30-second parse timeout
   and be safe to run concurrently with itself for the same document, because a call that
   ignores the interrupt can still be running (T-013 security S6).
+- Delete-all card (T-013 security S7, Low): when `JobQueue.awaitIdle` is false, refuse the wipe
+  (`409`) and tell the user to restart Cairn; never wipe while a handler call is live. Add a
+  `DeleteAllSecurityTest` case with a live spinning handler (refused, and no rows written after
+  a wipe), and add "a handler call still live at delete time" to TM-13.
+- Pipeline status or UI card (T-013 security S7, Low): when the worker is at its stuck-call cap,
+  show a "worker stalled, restart Cairn" state instead of leaving uploads silently `queued`, and
+  have the stuck log line say "restart Cairn to recover" (counts only).
 - Rules loader card (T-007 security review, proposed TM-09a): parse rules YAML safely into typed
   records (SafeConstructor or Jackson YAML, no tags, no aliases, code-point limit, unknown
   fields rejected); amounts must be quoted strings parsed to `BigDecimal`; dates as `LocalDate`;
