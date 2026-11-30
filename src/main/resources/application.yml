@@ -15,3 +15,7 @@ spring:
     locations:
       - classpath:db/migration/documents
       - classpath:db/migration/jobs
+
+server:
+  # Local only by default (security rules); T-014 adds the startup check and tests.
+  address: 127.0.0.1
