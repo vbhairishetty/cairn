@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -92,11 +93,42 @@ class LocalFileStoreTest {
   }
 
   @Test
-  void startupProbeLeavesNoFileBehind() throws IOException {
+  void startupProbeLeavesOnlyTheMultipartDirectoryBehind() throws IOException {
     new LocalFileStore(dir);
 
     try (Stream<Path> listing = Files.list(dir)) {
+      assertThat(listing).containsExactly(dir.resolve("multipart"));
+    }
+  }
+
+  @Test
+  void leftoversFromAKilledProcessAreRemovedAndEverythingElseIsKept() throws IOException {
+    LocalFileStore store = new LocalFileStore(dir);
+    String known = "11111111-1111-1111-1111-111111111111.pdf";
+    Files.createFile(dir.resolve(known));
+    Files.createFile(dir.resolve("22222222-2222-2222-2222-222222222222.pdf"));
+    Files.createFile(dir.resolve("upload-33333333-3333-3333-3333-333333333333.part"));
+    Files.createFile(dir.resolve("PDFBox1234567890.tmp"));
+    Files.createFile(dir.resolve("multipart").resolve("upload_abc_00000001.tmp"));
+    Files.createFile(dir.resolve("notes.txt"));
+    Files.createFile(dir.resolve("Report.pdf"));
+    Files.createDirectory(dir.resolve("keep-dir"));
+
+    store.removeLeftovers(Set.of(known));
+
+    try (Stream<Path> listing = Files.list(dir)) {
+      assertThat(listing.map(p -> p.getFileName().toString()))
+          .containsExactlyInAnyOrder(known, "notes.txt", "Report.pdf", "keep-dir", "multipart");
+    }
+    try (Stream<Path> listing = Files.list(dir.resolve("multipart"))) {
       assertThat(listing).isEmpty();
     }
+  }
+
+  @Test
+  void multipartDirectoryIsInsideTheDataDirectory() {
+    LocalFileStore store = new LocalFileStore(dir);
+
+    assertThat(store.multipartDirectory()).isEqualTo(dir.toAbsolutePath().resolve("multipart"));
   }
 }

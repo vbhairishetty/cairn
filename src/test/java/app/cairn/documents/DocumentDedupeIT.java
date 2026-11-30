@@ -19,7 +19,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 
-@SpringBootTest(classes = CairnApplication.class, properties = "cairn.jobs.worker-enabled=false")
+// Eight uploads parse at once in the concurrency tests, above the default cap of 2 live parses.
+@SpringBootTest(
+    classes = CairnApplication.class,
+    properties = {"cairn.jobs.worker-enabled=false", "cairn.documents.max-live-parses=8"})
 @Import({TestcontainersConfiguration.class, DocumentsTestConfiguration.class})
 class DocumentDedupeIT {
 

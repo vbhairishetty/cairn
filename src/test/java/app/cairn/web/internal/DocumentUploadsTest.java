@@ -7,6 +7,7 @@ import app.cairn.documents.DocumentStore;
 import app.cairn.documents.RejectionReason;
 import app.cairn.documents.StoreResult;
 import app.cairn.documents.StoredDocument;
+import app.cairn.documents.UploadLimits;
 import app.cairn.jobs.JobQueue;
 import app.cairn.jobs.JobRunningException;
 import app.cairn.jobs.JobStatus;
@@ -99,6 +100,11 @@ class DocumentUploadsTest {
 
       @Override
       public Optional<StoredDocument> find(UUID documentId) {
+        throw new UnsupportedOperationException();
+      }
+
+      @Override
+      public UploadLimits limits() {
         throw new UnsupportedOperationException();
       }
     };

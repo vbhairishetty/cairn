@@ -6,6 +6,7 @@ import app.cairn.documents.DocumentStore;
 import app.cairn.documents.RejectionReason;
 import app.cairn.documents.StoreResult;
 import app.cairn.documents.StoredDocument;
+import app.cairn.documents.UploadLimits;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -24,6 +25,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
@@ -43,7 +45,7 @@ class DefaultDocumentStore implements DocumentStore {
   private final FileStore files;
   private final PdfInspector inspector;
   private final Clock clock;
-  private final long maxBytes;
+  private final UploadLimits limits;
 
   DefaultDocumentStore(
       DocumentRepository repository,
@@ -55,7 +57,7 @@ class DefaultDocumentStore implements DocumentStore {
     this.files = files;
     this.inspector = inspector;
     this.clock = clock;
-    this.maxBytes = properties.maxBytes().toBytes();
+    this.limits = new UploadLimits(properties.maxBytes().toBytes(), properties.maxPages());
   }
 
   @Override
@@ -73,15 +75,17 @@ class DefaultDocumentStore implements DocumentStore {
       if (upload.isEmpty()) {
         return rejected(RejectionReason.FILE_TOO_LARGE);
       }
-      Optional<StoredDocument> existing = repository.findBySha256(upload.get().sha256());
+      Optional<DocumentRow> existing = repository.findBySha256(upload.get().sha256());
       if (existing.isPresent()) {
-        return reuse(existing.get(), kind);
+        restoreIfMissing(existing.get(), temp);
+        return reuse(existing.get().document(), kind);
       }
       return switch (inspector.inspect(temp)) {
         case PdfInspection.Refused refused -> rejected(refused.reason());
         case PdfInspection.Accepted accepted -> keep(kind, upload.get(), accepted, temp);
       };
-    } catch (IOException e) {
+    } catch (IOException | DataAccessException e) {
+      // Neither the message nor the cause is kept: both can hold a path or SQL.
       throw new DocumentStorageException(
           "upload could not be stored errorType=" + e.getClass().getSimpleName());
     } finally {
@@ -94,7 +98,25 @@ class DefaultDocumentStore implements DocumentStore {
   @Override
   public Optional<StoredDocument> find(UUID documentId) {
     Objects.requireNonNull(documentId, "documentId");
-    return repository.findById(documentId);
+    try {
+      return repository.findById(documentId);
+    } catch (DataAccessException e) {
+      throw new DocumentStorageException(
+          "document could not be read errorType=" + e.getClass().getSimpleName());
+    }
+  }
+
+  @Override
+  public UploadLimits limits() {
+    return limits;
+  }
+
+  /** The bytes match the row's hash, so the verified upload can stand in for a lost file. */
+  private void restoreIfMissing(DocumentRow row, Path temp) throws IOException {
+    if (!files.exists(row.storageName())) {
+      files.restore(temp, row.storageName());
+      log.warn("stored file was missing and is restored documentId={}", row.document().id());
+    }
   }
 
   private StoreResult keep(
@@ -109,7 +131,7 @@ class DefaultDocumentStore implements DocumentStore {
     } catch (DuplicateKeyException e) {
       // A concurrent upload of the same file won the unique constraint; use its row.
       files.discardStored(storageName);
-      return reuse(repository.findBySha256(upload.sha256()).orElseThrow(() -> e), kind);
+      return reuse(repository.findBySha256(upload.sha256()).orElseThrow(() -> e).document(), kind);
     } catch (RuntimeException e) {
       files.discardStored(storageName);
       throw e;
@@ -142,7 +164,7 @@ class DefaultDocumentStore implements DocumentStore {
       int read;
       while ((read = in.read(buffer)) != -1) {
         total += read;
-        if (total > maxBytes) {
+        if (total > limits.maxBytes()) {
           return Optional.empty();
         }
         out.write(buffer, 0, read);

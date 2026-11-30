@@ -9,9 +9,11 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.FileAttribute;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -22,18 +24,25 @@ import org.slf4j.LoggerFactory;
 final class LocalFileStore implements FileStore {
 
   private static final Logger log = LoggerFactory.getLogger(LocalFileStore.class);
+  private static final String TEMP_PREFIX = "upload-";
   private static final String TEMP_SUFFIX = ".part";
+  private static final String MULTIPART = "multipart";
+  // PDFBox names its scratch files PDFBox<digits>.tmp.
+  private static final Pattern SCRATCH_NAME = Pattern.compile("PDFBox[0-9]+\\.tmp");
   private static final Pattern STORED_NAME =
       Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.pdf");
   private static final Set<PosixFilePermission> OWNER_ONLY =
       PosixFilePermissions.fromString("rw-------");
+  private static final Set<PosixFilePermission> OWNER_ONLY_DIRECTORY =
+      PosixFilePermissions.fromString("rwx------");
 
   private final Path directory;
   private final boolean posix;
 
   /**
    * Fails when the directory is missing or cannot be written, so a bad setting stops startup. The
-   * message names the setting, not the path, which may contain the user's account name.
+   * message names the setting, not the path, which may contain the user's account name. Creates the
+   * owner-only folder the servlet container buffers multipart parts in.
    */
   LocalFileStore(Path directory) {
     this.directory = directory.toAbsolutePath().normalize();
@@ -43,15 +52,46 @@ final class LocalFileStore implements FileStore {
     }
     try {
       Files.delete(createTemp());
+      createMultipartDirectory();
     } catch (IOException e) {
       // The cause is left out: its message holds the path.
       throw new IllegalStateException("cairn.documents.data-dir must be writable");
     }
   }
 
+  /** Where the servlet container buffers multipart parts. */
+  Path multipartDirectory() {
+    return directory.resolve(MULTIPART);
+  }
+
+  /**
+   * Deletes what a killed process can leave behind: temporary uploads, PDFBox scratch files,
+   * container part files, and generated PDF names that no document row owns. Any other file is
+   * kept. Returns how many files were deleted.
+   */
+  int removeLeftovers(Set<String> knownStorageNames) {
+    int removed = 0;
+    for (Path file : regularFiles(directory)) {
+      String name = file.getFileName().toString();
+      boolean leftover =
+          (name.startsWith(TEMP_PREFIX) && name.endsWith(TEMP_SUFFIX))
+              || SCRATCH_NAME.matcher(name).matches()
+              || (STORED_NAME.matcher(name).matches() && !knownStorageNames.contains(name));
+      if (leftover && deleteQuietly(file)) {
+        removed++;
+      }
+    }
+    for (Path file : regularFiles(multipartDirectory())) {
+      if (deleteQuietly(file)) {
+        removed++;
+      }
+    }
+    return removed;
+  }
+
   @Override
   public Path createTemp() throws IOException {
-    Path temp = directory.resolve("upload-" + UUID.randomUUID() + TEMP_SUFFIX);
+    Path temp = directory.resolve(TEMP_PREFIX + UUID.randomUUID() + TEMP_SUFFIX);
     return posix ? Files.createFile(temp, ownerOnly()) : Files.createFile(temp);
   }
 
@@ -65,6 +105,25 @@ final class LocalFileStore implements FileStore {
       throw new IOException("data directory does not support atomic moves", e);
     }
     return name;
+  }
+
+  @Override
+  public boolean exists(String storageName) {
+    return STORED_NAME.matcher(storageName).matches()
+        && Files.isRegularFile(directory.resolve(storageName));
+  }
+
+  @Override
+  public void restore(Path temp, String storageName) throws IOException {
+    requireTemp(temp);
+    if (!STORED_NAME.matcher(storageName).matches()) {
+      throw new IllegalArgumentException("not a generated storage name");
+    }
+    try {
+      Files.move(temp, directory.resolve(storageName), StandardCopyOption.ATOMIC_MOVE);
+    } catch (AtomicMoveNotSupportedException e) {
+      throw new IOException("data directory does not support atomic moves", e);
+    }
   }
 
   @Override
@@ -93,12 +152,32 @@ final class LocalFileStore implements FileStore {
     }
   }
 
-  private static void deleteQuietly(Path file) {
+  private static boolean deleteQuietly(Path file) {
     try {
-      Files.deleteIfExists(file);
+      return Files.deleteIfExists(file);
     } catch (IOException e) {
       // The name is generated, but the directory may name the user, so log the type only.
       log.warn("could not delete upload file errorType={}", e.getClass().getSimpleName());
+      return false;
+    }
+  }
+
+  private void createMultipartDirectory() throws IOException {
+    Path multipart = multipartDirectory();
+    if (!Files.isDirectory(multipart)) {
+      Files.createDirectory(multipart);
+    }
+    if (posix) {
+      Files.setPosixFilePermissions(multipart, OWNER_ONLY_DIRECTORY);
+    }
+  }
+
+  private static List<Path> regularFiles(Path folder) {
+    try (Stream<Path> listing = Files.list(folder)) {
+      return listing.filter(Files::isRegularFile).toList();
+    } catch (IOException e) {
+      log.warn("could not list data directory errorType={}", e.getClass().getSimpleName());
+      return List.of();
     }
   }
 

@@ -6,7 +6,8 @@ public enum RejectionReason {
   NOT_A_PDF("not_a_pdf"),
   TOO_MANY_PAGES("too_many_pages"),
   ENCRYPTED_PDF("encrypted_pdf"),
-  PARSE_TIMEOUT("parse_timeout");
+  PARSE_TIMEOUT("parse_timeout"),
+  PARSER_BUSY("parser_busy");
 
   private final String code;
 

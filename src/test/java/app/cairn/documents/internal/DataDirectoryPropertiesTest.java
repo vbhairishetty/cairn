@@ -110,4 +110,23 @@ class DataDirectoryPropertiesTest {
         .withPropertyValues("cairn.documents.data-dir=" + dir, "cairn.documents.parse-timeout=0s")
         .run(context -> assertThat(context).hasFailed());
   }
+
+  @Test
+  void zeroLiveParsesFailsStartup() {
+    runner
+        .withPropertyValues("cairn.documents.data-dir=" + dir, "cairn.documents.max-live-parses=0")
+        .run(context -> assertThat(context).hasFailed());
+  }
+
+  @Test
+  void startupCreatesAnOwnerOnlyMultipartDirectoryInsideTheDataDirectory() {
+    runner
+        .withPropertyValues("cairn.documents.data-dir=" + dir)
+        .run(context -> {
+          assertThat(context).hasNotFailed();
+          assertThat(dir.resolve("multipart")).isDirectory();
+          assertThat(Files.getPosixFilePermissions(dir.resolve("multipart")))
+              .isEqualTo(PosixFilePermissions.fromString("rwx------"));
+        });
+  }
 }

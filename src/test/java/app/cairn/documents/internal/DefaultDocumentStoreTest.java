@@ -1,9 +1,10 @@
 package app.cairn.documents.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import app.cairn.documents.DocumentKind;
+import app.cairn.documents.DocumentStorageException;
 import app.cairn.documents.StoredDocument;
 import app.cairn.documents.SyntheticPdfs;
 import java.io.ByteArrayInputStream;
@@ -14,6 +15,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -22,6 +25,8 @@ import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.util.unit.DataSize;
 
 class DefaultDocumentStoreTest {
+
+  private static final String OUTAGE = "synthetic database outage";
 
   @TempDir Path dir;
 
@@ -33,46 +38,86 @@ class DefaultDocumentStoreTest {
   }
 
   @Test
-  void databaseFailureAfterTheMoveDeletesTheStoredFileAndRethrows() throws IOException {
-    DataAccessResourceFailureException failure =
-        new DataAccessResourceFailureException("synthetic database outage");
-    DefaultDocumentStore store = storeWith(new FailingInsertRepository(failure));
+  void databaseFailureAfterTheMoveDeletesTheStoredFile() throws IOException {
+    DefaultDocumentStore store = storeWith(new FailingRepository(false));
 
-    assertThatThrownBy(() ->
-            store.store(DocumentKind.SBC, new ByteArrayInputStream(SyntheticPdfs.withPages(1))))
-        .isSameAs(failure);
+    Throwable thrown = catchThrowable(() -> store.store(DocumentKind.SBC, pdf()));
+
+    assertThat(thrown).isNotNull();
     try (Stream<Path> listing = Files.list(dir)) {
-      assertThat(listing).isEmpty();
+      assertThat(listing).containsExactly(dir.resolve("multipart"));
     }
   }
 
+  @Test
+  void databaseFailureOnInsertIsAStorageErrorWithoutCauseOrMessage() {
+    DefaultDocumentStore store = storeWith(new FailingRepository(false));
+
+    Throwable thrown = catchThrowable(() -> store.store(DocumentKind.SBC, pdf()));
+
+    assertThat(thrown).isInstanceOf(DocumentStorageException.class).hasNoCause();
+    assertThat(thrown.getMessage()).doesNotContain(OUTAGE);
+  }
+
+  @Test
+  void databaseFailureOnLookupIsAStorageErrorWithoutCauseOrMessage() {
+    DefaultDocumentStore store = storeWith(new FailingRepository(true));
+
+    Throwable thrown = catchThrowable(() -> store.store(DocumentKind.SBC, pdf()));
+
+    assertThat(thrown).isInstanceOf(DocumentStorageException.class).hasNoCause();
+    assertThat(thrown.getMessage()).doesNotContain(OUTAGE);
+  }
+
+  @Test
+  void databaseFailureOnFindIsAStorageErrorWithoutCauseOrMessage() {
+    DefaultDocumentStore store = storeWith(new FailingRepository(true));
+
+    Throwable thrown = catchThrowable(() -> store.find(UUID.randomUUID()));
+
+    assertThat(thrown).isInstanceOf(DocumentStorageException.class).hasNoCause();
+    assertThat(thrown.getMessage()).doesNotContain(OUTAGE);
+  }
+
+  private static ByteArrayInputStream pdf() {
+    return new ByteArrayInputStream(SyntheticPdfs.withPages(1));
+  }
+
   private DefaultDocumentStore storeWith(DocumentRepository repository) {
-    inspector = new PdfInspector(50, Duration.ofSeconds(30), dir);
+    inspector = new PdfInspector(50, Duration.ofSeconds(30), 2, dir);
     return new DefaultDocumentStore(
         repository,
         new LocalFileStore(dir),
         inspector,
         Clock.fixed(Instant.parse("2026-11-30T10:00:00Z"), ZoneOffset.UTC),
-        new DocumentsProperties(dir, DataSize.ofMegabytes(10), 50, Duration.ofSeconds(30)));
+        new DocumentsProperties(dir, DataSize.ofMegabytes(10), 50, Duration.ofSeconds(30), 2));
   }
 
-  /** Finds nothing and fails every insert, as a database that went away would. */
-  private static final class FailingInsertRepository extends DocumentRepository {
-    private final RuntimeException failure;
+  /** A database that went away: every insert fails, and lookups too when asked. */
+  private static final class FailingRepository extends DocumentRepository {
+    private final boolean lookupsFail;
 
-    FailingInsertRepository(RuntimeException failure) {
+    FailingRepository(boolean lookupsFail) {
       super(null);
-      this.failure = failure;
+      this.lookupsFail = lookupsFail;
     }
 
     @Override
-    java.util.Optional<StoredDocument> findBySha256(String sha256) {
-      return java.util.Optional.empty();
+    Optional<DocumentRow> findBySha256(String sha256) {
+      if (lookupsFail) {
+        throw new DataAccessResourceFailureException(OUTAGE);
+      }
+      return Optional.empty();
+    }
+
+    @Override
+    Optional<StoredDocument> findById(UUID id) {
+      throw new DataAccessResourceFailureException(OUTAGE);
     }
 
     @Override
     void insert(StoredDocument document, String storageName, Instant uploadedAt) {
-      throw failure;
+      throw new DataAccessResourceFailureException(OUTAGE);
     }
   }
 }

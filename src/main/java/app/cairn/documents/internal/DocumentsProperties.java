@@ -17,6 +17,8 @@ import org.springframework.validation.annotation.Validated;
  * @param maxBytes largest accepted file
  * @param maxPages most pages an accepted PDF may have
  * @param parseTimeout longest time opening and counting the pages of a PDF may take
+ * @param maxLiveParses most parses that may run at once, counting ones that ran past the time limit
+ *     and are still running; at the cap new uploads are refused as busy
  */
 @Validated
 @ConfigurationProperties("cairn.documents")
@@ -24,7 +26,8 @@ public record DocumentsProperties(
     @NotNull Path dataDir,
     @NotNull @DefaultValue("10MB") DataSize maxBytes,
     @Min(1) @DefaultValue("50") int maxPages,
-    @NotNull @DefaultValue("30s") Duration parseTimeout) {
+    @NotNull @DefaultValue("30s") Duration parseTimeout,
+    @Min(1) @DefaultValue("2") int maxLiveParses) {
 
   @AssertTrue(message = "cairn.documents.max-bytes must be positive")
   public boolean isMaxBytesPositive() {

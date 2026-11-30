@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -46,11 +47,18 @@ class DocumentRepository {
         .update();
   }
 
-  Optional<StoredDocument> findBySha256(String sha256) {
-    return jdbc.sql("select " + COLUMNS + " from documents.document where sha256 = :sha256")
+  Optional<DocumentRow> findBySha256(String sha256) {
+    return jdbc.sql(
+            "select " + COLUMNS + ", storage_name from documents.document where sha256 = :sha256")
         .param("sha256", sha256)
-        .query((rs, n) -> existing(rs))
+        .query((rs, n) -> new DocumentRow(existing(rs), rs.getString("storage_name")))
         .optional();
+  }
+
+  /** Generated names of every stored file. */
+  Set<String> storageNames() {
+    return Set.copyOf(
+        jdbc.sql("select storage_name from documents.document").query(String.class).list());
   }
 
   Optional<StoredDocument> findById(UUID id) {

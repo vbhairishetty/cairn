@@ -15,6 +15,12 @@ interface FileStore {
   /** Moves a temporary file atomically to a new generated name and returns that name. */
   String commit(Path temp) throws IOException;
 
+  /** Returns true when the stored file with the generated name exists. */
+  boolean exists(String storageName);
+
+  /** Moves a temporary file atomically to an existing row's generated name whose file is gone. */
+  void restore(Path temp, String storageName) throws IOException;
+
   /** Deletes a temporary file if it still exists. Never throws. */
   void discardTemp(Path temp);
 

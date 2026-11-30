@@ -25,7 +25,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 
-@SpringBootTest(classes = CairnApplication.class, properties = "cairn.jobs.worker-enabled=false")
+// Eight uploads parse at once in the concurrency tests, above the default cap of 2 live parses.
+@SpringBootTest(
+    classes = CairnApplication.class,
+    properties = {"cairn.jobs.worker-enabled=false", "cairn.documents.max-live-parses=8"})
 @Import({TestcontainersConfiguration.class, DocumentsTestConfiguration.class})
 class DocumentStoreIT {
 
@@ -69,6 +72,22 @@ class DocumentStoreIT {
         .containsExactlyElementsOf(data.storageNames());
     assertThat(Files.readAllBytes(data.dataDir().resolve(data.storageNames().get(0))))
         .isEqualTo(pdf);
+  }
+
+  @Test
+  void duplicateWhoseStoredFileIsMissingRestoresIt() throws Exception {
+    byte[] pdf = SyntheticPdfs.withPages(2);
+    StoreResult first = store.store(DocumentKind.SBC, new ByteArrayInputStream(pdf));
+    String storageName = data.storageNames().get(0);
+    Files.delete(data.dataDir().resolve(storageName));
+
+    StoreResult second = store.store(DocumentKind.SBC, new ByteArrayInputStream(pdf));
+
+    assertThat(((StoreResult.Stored) second).document().id())
+        .isEqualTo(((StoreResult.Stored) first).document().id());
+    assertThat(data.dataDir().resolve(storageName)).exists();
+    assertThat(Files.readAllBytes(data.dataDir().resolve(storageName))).isEqualTo(pdf);
+    assertThat(data.files()).extracting(Object::toString).containsExactly(storageName);
   }
 
   @Test
@@ -145,6 +164,11 @@ class DocumentStoreIT {
             new InputStream() {
               @Override
               public int read() throws IOException {
+                throw new IOException("synthetic client disconnect");
+              }
+
+              @Override
+              public int read(byte[] buffer, int offset, int length) throws IOException {
                 throw new IOException("synthetic client disconnect");
               }
             });

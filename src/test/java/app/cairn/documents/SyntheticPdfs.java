@@ -5,6 +5,8 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
+import java.util.zip.Deflater;
+import java.util.zip.DeflaterOutputStream;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDDocumentInformation;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -69,6 +71,81 @@ public final class SyntheticPdfs {
     }
     pdf.append("trailer\n<< /Root 1 0 R /Size 200000 >>\nstartxref\n999999999\n%%EOF\n");
     return pdf.toString().getBytes(StandardCharsets.US_ASCII);
+  }
+
+  /**
+   * A decompression bomb: about 1 KB on disk per MB of {@code inflatedBytes}. Its catalog sits in a
+   * FlateDecode object stream after that many zeros, so opening it inflates all of them (256 MB
+   * takes about half a second of parser CPU).
+   */
+  public static byte[] objectStreamFlateBomb(int inflatedBytes) {
+    String catalog = "<< /Type /Catalog /Pages 3 0 R >>";
+    String pages = "<< /Type /Pages /Kids [4 0 R] /Count 1 >>";
+    String page = "<< /Type /Page /Parent 3 0 R /MediaBox [0 0 612 792] >>";
+    int pagesOffset = inflatedBytes + catalog.length() + 1;
+    int pageOffset = pagesOffset + pages.length() + 1;
+    String header = "2 " + inflatedBytes + " 3 " + pagesOffset + " 4 " + pageOffset + "\n";
+    try {
+      ByteArrayOutputStream deflated = new ByteArrayOutputStream();
+      try (DeflaterOutputStream out =
+          new DeflaterOutputStream(deflated, new Deflater(Deflater.BEST_COMPRESSION), 1 << 16)) {
+        out.write(header.getBytes(StandardCharsets.US_ASCII));
+        byte[] zeros = new byte[1 << 20];
+        for (int left = inflatedBytes; left > 0; left -= zeros.length) {
+          out.write(zeros, 0, Math.min(left, zeros.length));
+        }
+        out.write((catalog + " " + pages + " " + page).getBytes(StandardCharsets.US_ASCII));
+      }
+      return bombFile(deflated.toByteArray(), header.length());
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private static byte[] bombFile(byte[] objectStream, int first) throws IOException {
+    ByteArrayOutputStream pdf = new ByteArrayOutputStream(objectStream.length + 1024);
+    ascii(pdf, "%PDF-1.7\n% " + UUID.randomUUID() + "\n");
+    int objectStreamOffset = pdf.size();
+    ascii(
+        pdf,
+        "1 0 obj\n<< /Type /ObjStm /N 3 /First "
+            + first
+            + " /Length "
+            + objectStream.length
+            + " /Filter /FlateDecode >>\nstream\n");
+    pdf.write(objectStream);
+    ascii(pdf, "\nendstream\nendobj\n");
+    int xrefOffset = pdf.size();
+    // Columns: type (1 byte), offset or object stream number (4), generation or index (2).
+    ByteArrayOutputStream entries = new ByteArrayOutputStream();
+    entry(entries, 0, 0, 0xFFFF);
+    entry(entries, 1, objectStreamOffset, 0);
+    entry(entries, 2, 1, 0);
+    entry(entries, 2, 1, 1);
+    entry(entries, 2, 1, 2);
+    entry(entries, 1, xrefOffset, 0);
+    ascii(
+        pdf,
+        "5 0 obj\n<< /Type /XRef /Size 6 /W [1 4 2] /Root 2 0 R /Length "
+            + entries.size()
+            + " >>\nstream\n");
+    pdf.write(entries.toByteArray());
+    ascii(pdf, "\nendstream\nendobj\nstartxref\n" + xrefOffset + "\n%%EOF\n");
+    return pdf.toByteArray();
+  }
+
+  private static void entry(ByteArrayOutputStream out, int type, int field2, int field3) {
+    out.write(type);
+    out.write(field2 >>> 24);
+    out.write(field2 >>> 16);
+    out.write(field2 >>> 8);
+    out.write(field2);
+    out.write(field3 >>> 8);
+    out.write(field3);
+  }
+
+  private static void ascii(ByteArrayOutputStream out, String text) throws IOException {
+    out.write(text.getBytes(StandardCharsets.US_ASCII));
   }
 
   private static byte[] encrypted(String userPassword) {

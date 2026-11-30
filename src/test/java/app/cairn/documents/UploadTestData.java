@@ -29,18 +29,34 @@ public final class UploadTestData {
     jdbc.sql("delete from jobs.job").update();
     jdbc.sql("delete from documents.document").update();
     for (Path file : files()) {
-      try {
-        Files.deleteIfExists(dataDir.resolve(file));
-      } catch (IOException e) {
-        throw new UncheckedIOException(e);
-      }
+      delete(dataDir.resolve(file));
+    }
+    for (Path file : multipartFiles()) {
+      delete(dataDir.resolve("multipart").resolve(file));
     }
   }
 
-  /** Names of every file in the data directory, relative to it. */
+  /** Names of the regular files in the data directory, relative to it. */
   public List<Path> files() {
-    try (Stream<Path> listing = Files.list(dataDir)) {
-      return listing.map(Path::getFileName).sorted().toList();
+    return regularFiles(dataDir);
+  }
+
+  /** Names of the files the servlet container left in the multipart directory. */
+  public List<Path> multipartFiles() {
+    return regularFiles(dataDir.resolve("multipart"));
+  }
+
+  private static List<Path> regularFiles(Path directory) {
+    try (Stream<Path> listing = Files.list(directory)) {
+      return listing.filter(Files::isRegularFile).map(Path::getFileName).sorted().toList();
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private static void delete(Path file) {
+    try {
+      Files.deleteIfExists(file);
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
