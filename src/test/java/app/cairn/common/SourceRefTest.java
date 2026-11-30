@@ -7,7 +7,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -30,7 +29,7 @@ class SourceRefTest {
             SourceRef.UserEntered.class,
             SourceRef.Assumption.class,
             SourceRef.Computed.class);
-    assertThat(Arrays.stream(permitted).allMatch(Class::isRecord)).isTrue();
+    assertThat(permitted).allSatisfy(c -> assertThat(c.isRecord()).as(c.getName()).isTrue());
   }
 
   @Test

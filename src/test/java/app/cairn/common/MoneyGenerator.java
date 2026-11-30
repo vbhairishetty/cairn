@@ -12,8 +12,8 @@ final class MoneyGenerator {
   private MoneyGenerator() {}
 
   /**
-   * Any valid amount, negative, zero or positive. About one draw in ten is an edge value (zero, one
-   * cent either side of zero, or the maximum of either sign).
+   * Any valid amount, negative, zero or positive. About one draw in four is an edge value (zero,
+   * one cent either side of zero, or the maximum of either sign).
    */
   static Money any(SplittableRandom random) {
     return within(random, MAX_CENTS);
