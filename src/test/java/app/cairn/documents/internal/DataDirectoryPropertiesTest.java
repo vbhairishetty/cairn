@@ -129,6 +129,55 @@ class DataDirectoryPropertiesTest {
   }
 
   @Test
+  void negativeWaiterCapFailsStartup() {
+    runner
+        .withPropertyValues(
+            "cairn.documents.data-dir=" + dir, "cairn.documents.max-waiting-uploads=-1")
+        .run(context -> assertThat(context).hasFailed());
+  }
+
+  @Test
+  void zeroDecodedByteBudgetFailsStartup() {
+    runner
+        .withPropertyValues(
+            "cairn.documents.data-dir=" + dir, "cairn.documents.max-decoded-bytes=0B")
+        .run(context -> assertThat(context).hasFailed());
+  }
+
+  @Test
+  void symlinkedMultipartFolderFailsStartupAndLeavesItsTargetAlone() throws IOException {
+    Path outside = Files.createDirectory(dir.resolve("outside"));
+    Path photo = Files.createFile(outside.resolve("photo.jpg"));
+    Files.setPosixFilePermissions(outside, PosixFilePermissions.fromString("rwxr-xr-x"));
+    Path data = Files.createDirectory(dir.resolve("data"));
+    Files.createSymbolicLink(data.resolve("multipart"), outside);
+
+    runner
+        .withPropertyValues("cairn.documents.data-dir=" + data)
+        .run(context ->
+            assertThat(context)
+                .getFailure()
+                .rootCause()
+                .hasMessage("cairn.documents.data-dir/multipart must be a folder owned by Cairn"));
+    assertThat(photo).exists();
+    assertThat(Files.getPosixFilePermissions(outside))
+        .isEqualTo(PosixFilePermissions.fromString("rwxr-xr-x"));
+  }
+
+  @Test
+  void multipartPathThatIsAFileFailsStartup() throws IOException {
+    Files.createFile(dir.resolve("multipart"));
+
+    runner
+        .withPropertyValues("cairn.documents.data-dir=" + dir)
+        .run(context ->
+            assertThat(context)
+                .getFailure()
+                .rootCause()
+                .hasMessage("cairn.documents.data-dir/multipart must be a folder owned by Cairn"));
+  }
+
+  @Test
   void zeroLiveParsesFailsStartup() {
     runner
         .withPropertyValues("cairn.documents.data-dir=" + dir, "cairn.documents.max-live-parses=0")

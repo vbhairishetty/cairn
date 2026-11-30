@@ -4,6 +4,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.UUID;
 import java.util.zip.Deflater;
 import java.util.zip.DeflaterOutputStream;
@@ -100,6 +101,105 @@ public final class SyntheticPdfs {
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
+  }
+
+  /**
+   * The security review's bomb: about 9.7 MB on disk, one object stream holding about 9.5 GB of
+   * deflated zeros, a broken {@code startxref}. Building it by deflating 9.5 GB would take a
+   * minute, so one block of a megabyte of zeros is deflated once and repeated: after the first
+   * block the window holds only zeros, so every later block decodes the same way. The zlib trailer
+   * carries the true checksum, so the stream is valid end to end.
+   */
+  public static byte[] largeObjectStreamBomb() {
+    int megabytes = 9_060;
+    String header = "5 0\n";
+    String object = "<< /Synthetic true >>";
+    byte[] prefix = (header + object).getBytes(StandardCharsets.US_ASCII);
+    byte[] zeros = new byte[1 << 20];
+    Deflater deflater = new Deflater(Deflater.BEST_COMPRESSION, true);
+    try {
+      byte[] start = deflateFlush(deflater, prefix);
+      byte[] first = deflateFlush(deflater, zeros);
+      byte[] repeated = deflateFlush(deflater, zeros);
+      if (!Arrays.equals(repeated, deflateFlush(deflater, zeros))) {
+        throw new IllegalStateException("deflate blocks of zeros are not stable");
+      }
+      deflater.finish();
+      byte[] end = drain(deflater);
+      ByteArrayOutputStream stream =
+          new ByteArrayOutputStream(start.length + repeated.length * megabytes + 64);
+      stream.write(0x78);
+      stream.write(0xDA);
+      stream.writeBytes(start);
+      stream.writeBytes(first);
+      // The end block depends only on a window of zeros, so it fits after any number of copies.
+      for (int i = 1; i < megabytes; i++) {
+        stream.writeBytes(repeated);
+      }
+      stream.writeBytes(end);
+      long checksum = adler32(prefix, (long) megabytes << 20);
+      stream.write((int) (checksum >>> 24));
+      stream.write((int) (checksum >>> 16));
+      stream.write((int) (checksum >>> 8));
+      stream.write((int) checksum);
+      return largeBombFile(stream.toByteArray(), header.length());
+    } finally {
+      deflater.end();
+    }
+  }
+
+  private static byte[] deflateFlush(Deflater deflater, byte[] input) {
+    deflater.setInput(input);
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    byte[] buffer = new byte[1 << 16];
+    int count;
+    do {
+      count = deflater.deflate(buffer, 0, buffer.length, Deflater.SYNC_FLUSH);
+      out.write(buffer, 0, count);
+    } while (count == buffer.length || !deflater.needsInput());
+    return out.toByteArray();
+  }
+
+  private static byte[] drain(Deflater deflater) {
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    byte[] buffer = new byte[1 << 16];
+    while (!deflater.finished()) {
+      out.write(buffer, 0, deflater.deflate(buffer));
+    }
+    return out.toByteArray();
+  }
+
+  // Adler-32 of the prefix followed by zeroCount zeros; a zero leaves A alone and adds A to B.
+  private static long adler32(byte[] prefix, long zeroCount) {
+    long a = 1;
+    long b = 0;
+    for (byte value : prefix) {
+      a = (a + (value & 0xFF)) % 65521;
+      b = (b + a) % 65521;
+    }
+    b = (b + (zeroCount % 65521) * a) % 65521;
+    return (b << 16) | a;
+  }
+
+  private static byte[] largeBombFile(byte[] objectStream, int first) {
+    ByteArrayOutputStream pdf = new ByteArrayOutputStream(objectStream.length + 1024);
+    pdf.writeBytes(
+        ("%PDF-1.7\n% "
+                + UUID.randomUUID()
+                + "\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+                + "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"
+                + "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>\nendobj\n"
+                + "4 0 obj\n<< /Type /ObjStm /N 1 /First "
+                + first
+                + " /Length "
+                + objectStream.length
+                + " /Filter /FlateDecode >>\nstream\n")
+            .getBytes(StandardCharsets.US_ASCII));
+    pdf.writeBytes(objectStream);
+    pdf.writeBytes(
+        ("\nendstream\nendobj\ntrailer\n<< /Root 1 0 R /Size 5 >>\nstartxref\n999999999\n%%EOF\n")
+            .getBytes(StandardCharsets.US_ASCII));
+    return pdf.toByteArray();
   }
 
   private static byte[] bombFile(byte[] objectStream, int first) throws IOException {

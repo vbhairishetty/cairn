@@ -15,11 +15,6 @@ class DocumentsConfiguration {
 
   @Bean
   PdfInspector pdfInspector(DocumentsProperties properties) {
-    return new PdfInspector(
-        properties.maxPages(),
-        properties.parseTimeout(),
-        properties.maxLiveParses(),
-        properties.parseSlotWait(),
-        properties.dataDir());
+    return new PdfInspector(properties);
   }
 }

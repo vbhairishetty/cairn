@@ -20,7 +20,10 @@ import org.springframework.validation.annotation.Validated;
  * @param maxLiveParses most parses that may run at once, counting ones that ran past the time limit
  *     and are still running
  * @param parseSlotWait how long an upload waits for a free parse at the cap before it is refused as
- *     busy; 0 refuses at once
+ *     busy; 0 refuses at once * @param maxWaitingUploads most uploads that may wait for a parse at
+ *     once; past that an upload is refused as busy without waiting; 0 means none wait
+ * @param maxDecodedBytes most bytes the compressed streams of a PDF may expand to; checked before
+ *     PDFBox opens the file
  */
 @Validated
 @ConfigurationProperties("cairn.documents")
@@ -30,11 +33,18 @@ public record DocumentsProperties(
     @Min(1) @DefaultValue("50") int maxPages,
     @NotNull @DefaultValue("30s") Duration parseTimeout,
     @Min(1) @DefaultValue("2") int maxLiveParses,
-    @NotNull @DefaultValue("10s") Duration parseSlotWait) {
+    @NotNull @DefaultValue("10s") Duration parseSlotWait,
+    @Min(0) @DefaultValue("4") int maxWaitingUploads,
+    @NotNull @DefaultValue("64MB") DataSize maxDecodedBytes) {
 
   @AssertTrue(message = "cairn.documents.max-bytes must be positive")
   public boolean isMaxBytesPositive() {
     return maxBytes == null || maxBytes.toBytes() > 0;
+  }
+
+  @AssertTrue(message = "cairn.documents.max-decoded-bytes must be positive")
+  public boolean isMaxDecodedBytesPositive() {
+    return maxDecodedBytes == null || maxDecodedBytes.toBytes() > 0;
   }
 
   @AssertTrue(message = "cairn.documents.parse-slot-wait must not be negative")

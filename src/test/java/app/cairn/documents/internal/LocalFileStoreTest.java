@@ -16,6 +16,10 @@ class LocalFileStoreTest {
   private static final String GENERATED_PDF =
       "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.pdf";
 
+  private static final String ORPHAN = "22222222-2222-2222-2222-222222222222.pdf";
+  private static final String TOMCAT_PART =
+      "upload_0f6f8a2e_7c1b_4d52_9a7e_3b8f0c4d2e1a_00000001.tmp";
+
   @TempDir Path dir;
 
   @Test
@@ -102,27 +106,49 @@ class LocalFileStoreTest {
   }
 
   @Test
-  void leftoversFromAKilledProcessAreRemovedAndEverythingElseIsKept() throws IOException {
+  void neverCommittedLeftoversAreRemovedAndEverythingElseIsKept() throws IOException {
     LocalFileStore store = new LocalFileStore(dir);
-    String known = "11111111-1111-1111-1111-111111111111.pdf";
-    Files.createFile(dir.resolve(known));
-    Files.createFile(dir.resolve("22222222-2222-2222-2222-222222222222.pdf"));
+    Files.createFile(dir.resolve(ORPHAN));
     Files.createFile(dir.resolve("upload-33333333-3333-3333-3333-333333333333.part"));
     Files.createFile(dir.resolve("PDFBox1234567890.tmp"));
-    Files.createFile(dir.resolve("multipart").resolve("upload_abc_00000001.tmp"));
+    Files.createFile(dir.resolve("multipart").resolve(TOMCAT_PART));
+    Files.createFile(dir.resolve("multipart").resolve("notes.txt"));
     Files.createFile(dir.resolve("notes.txt"));
     Files.createFile(dir.resolve("Report.pdf"));
     Files.createDirectory(dir.resolve("keep-dir"));
 
-    store.removeLeftovers(Set.of(known));
+    LocalFileStore.Leftovers leftovers = store.removeLeftovers(Set.of());
 
+    assertThat(leftovers).isEqualTo(new LocalFileStore.Leftovers(3, 1));
     try (Stream<Path> listing = Files.list(dir)) {
       assertThat(listing.map(p -> p.getFileName().toString()))
-          .containsExactlyInAnyOrder(known, "notes.txt", "Report.pdf", "keep-dir", "multipart");
+          .containsExactlyInAnyOrder(ORPHAN, "notes.txt", "Report.pdf", "keep-dir", "multipart");
     }
     try (Stream<Path> listing = Files.list(dir.resolve("multipart"))) {
-      assertThat(listing).isEmpty();
+      assertThat(listing.map(p -> p.getFileName().toString())).containsExactly("notes.txt");
     }
+  }
+
+  @Test
+  void storedPdfsWithARowAreNotCountedAsOrphans() throws IOException {
+    LocalFileStore store = new LocalFileStore(dir);
+    Files.createFile(dir.resolve(ORPHAN));
+
+    LocalFileStore.Leftovers leftovers = store.removeLeftovers(Set.of(ORPHAN));
+
+    assertThat(leftovers).isEqualTo(new LocalFileStore.Leftovers(0, 0));
+    assertThat(dir.resolve(ORPHAN)).exists();
+  }
+
+  @Test
+  void leftoverNamedLikeAPartButSymlinkedIsRemovedWithoutTouchingItsTarget() throws IOException {
+    LocalFileStore store = new LocalFileStore(Files.createDirectory(dir.resolve("data")));
+    Path target = Files.createFile(dir.resolve("target.txt"));
+    Files.createSymbolicLink(dir.resolve("data").resolve("multipart").resolve(TOMCAT_PART), target);
+
+    store.removeLeftovers(Set.of());
+
+    assertThat(target).exists();
   }
 
   @Test

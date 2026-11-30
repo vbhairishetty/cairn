@@ -7,7 +7,8 @@ public enum RejectionReason {
   TOO_MANY_PAGES("too_many_pages"),
   ENCRYPTED_PDF("encrypted_pdf"),
   PARSE_TIMEOUT("parse_timeout"),
-  PARSER_BUSY("parser_busy");
+  PARSER_BUSY("parser_busy"),
+  DECOMPRESSION_LIMIT("decompression_limit");
 
   private final String code;
 

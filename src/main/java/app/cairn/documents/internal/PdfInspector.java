@@ -1,7 +1,9 @@
 package app.cairn.documents.internal;
 
+import app.cairn.documents.DocumentStorageException;
 import app.cairn.documents.RejectionReason;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Objects;
@@ -23,17 +25,24 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Opens a PDF with PDFBox under a time limit and a memory cap, and counts its pages. Each parse
- * runs on its own thread so a hostile file cannot hold the request past the limit. PDFBox does not
- * stop when interrupted, so a timed-out parse keeps its thread until it returns; at most {@code
- * maxLiveParses} such threads exist. At the cap an upload waits, in arrival order and for at most
- * {@code slotWait}, for one to return; if none does it is refused as busy without parsing.
+ * Opens a PDF with PDFBox under a time limit, after a decoded-size check, and counts its pages.
+ * Each parse runs on its own thread so a hostile file cannot hold the request past the limit.
+ * PDFBox stops at its next file read once interrupted, but work between reads goes on, so a
+ * timed-out parse keeps its thread until it returns; at most {@code maxLiveParses} such threads
+ * exist. At the cap up to {@code maxWaitingUploads} uploads wait, in arrival order and for at most
+ * {@code slotWait}, for one to return; any other upload, or one whose wait runs out, is refused as
+ * busy without parsing.
+ *
+ * <p>Before PDFBox opens a file, {@link DecodeBudget} checks, inside the same slot and time limit,
+ * that its compressed streams do not expand past {@code maxDecodedBytes}: PDFBox inflates object
+ * streams into heap buffers of unbounded size while opening.
  */
 final class PdfInspector implements AutoCloseable {
 
   private static final Logger log = LoggerFactory.getLogger(PdfInspector.class);
 
-  // PDFBox keeps at most this much stream data in memory and spills the rest to scratch files.
+  // Limits PDFBox's stream cache only; it does not bound what PDFBox decodes into heap buffers.
+  // DecodeBudget bounds that before PDFBox runs.
   private static final long MAX_PARSER_MEMORY = 16L * 1024 * 1024;
   private static final long MAX_PARSER_SCRATCH = 64L * 1024 * 1024;
 
@@ -47,6 +56,7 @@ final class PdfInspector implements AutoCloseable {
   private final Duration timeout;
   private final int maxLiveParses;
   private final Duration slotWait;
+  private final int maxWaitingUploads;
   private final PageCounter counter;
   // One permit per live parse; fair, so waiting uploads are served in arrival order.
   private final Semaphore slots;
@@ -54,13 +64,23 @@ final class PdfInspector implements AutoCloseable {
   private final AtomicInteger threadNumber = new AtomicInteger();
   private final Set<Thread> liveThreads = ConcurrentHashMap.newKeySet();
 
-  PdfInspector(
-      int maxPages, Duration timeout, int maxLiveParses, Duration slotWait, Path scratchDirectory) {
-    this(maxPages, timeout, maxLiveParses, slotWait, new PdfBoxPageCounter(scratchDirectory));
+  PdfInspector(DocumentsProperties properties) {
+    this(
+        properties.maxPages(),
+        properties.parseTimeout(),
+        properties.maxLiveParses(),
+        properties.parseSlotWait(),
+        properties.maxWaitingUploads(),
+        new PdfBoxPageCounter(properties.dataDir(), properties.maxDecodedBytes().toBytes()));
   }
 
   PdfInspector(
-      int maxPages, Duration timeout, int maxLiveParses, Duration slotWait, PageCounter counter) {
+      int maxPages,
+      Duration timeout,
+      int maxLiveParses,
+      Duration slotWait,
+      int maxWaitingUploads,
+      PageCounter counter) {
     if (maxLiveParses < 1) {
       throw new IllegalArgumentException("maxLiveParses must be at least 1");
     }
@@ -71,6 +91,10 @@ final class PdfInspector implements AutoCloseable {
     if (slotWait.isNegative()) {
       throw new IllegalArgumentException("slotWait must not be negative");
     }
+    if (maxWaitingUploads < 0) {
+      throw new IllegalArgumentException("maxWaitingUploads must not be negative");
+    }
+    this.maxWaitingUploads = maxWaitingUploads;
     this.slots = new Semaphore(maxLiveParses, true);
     this.counter = Objects.requireNonNull(counter, "counter");
   }
@@ -88,7 +112,13 @@ final class PdfInspector implements AutoCloseable {
       thread.interrupt();
       return new PdfInspection.Refused(RejectionReason.PARSE_TIMEOUT);
     } catch (ExecutionException e) {
-      // Any parser failure means the file is not a PDF we can read.
+      if (e.getCause() instanceof VirtualMachineError error) {
+        // The JVM ran short, not the file's fault: report a server error, never not_a_pdf.
+        log.error("pdf parser failed errorType={}", error.getClass().getSimpleName());
+        throw new DocumentStorageException(
+            "upload could not be checked errorType=" + error.getClass().getSimpleName());
+      }
+      // Any other parser failure means the file is not a PDF we can read.
       return new PdfInspection.Refused(RejectionReason.NOT_A_PDF);
     } catch (InterruptedException e) {
       thread.interrupt();
@@ -112,16 +142,28 @@ final class PdfInspector implements AutoCloseable {
     liveThreads.forEach(Thread::interrupt);
   }
 
-  /** Waits up to the slot wait; an interrupt ends the wait at once and takes no slot. */
+  /**
+   * Takes a free slot, or waits up to the slot wait when fewer than the waiter cap are already
+   * waiting. An interrupt ends the wait at once and takes no slot.
+   */
   private boolean acquireSlot() {
-    waiting.incrementAndGet();
     try {
-      return slots.tryAcquire(slotWait.toNanos(), TimeUnit.NANOSECONDS);
+      // A zero timeout still honours fairness, so a newcomer never jumps the queue.
+      if (slots.tryAcquire(0, TimeUnit.NANOSECONDS)) {
+        return true;
+      }
+      if (waiting.incrementAndGet() > maxWaitingUploads) {
+        waiting.decrementAndGet();
+        return false;
+      }
+      try {
+        return slots.tryAcquire(slotWait.toNanos(), TimeUnit.NANOSECONDS);
+      } finally {
+        waiting.decrementAndGet();
+      }
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       return false;
-    } finally {
-      waiting.decrementAndGet();
     }
   }
 
@@ -154,10 +196,15 @@ final class PdfInspector implements AutoCloseable {
   }
 
   /** Counts pages by walking the page tree, so a false {@code /Count} cannot hide pages. */
-  private record PdfBoxPageCounter(Path scratchDirectory) implements PageCounter {
+  private record PdfBoxPageCounter(Path scratchDirectory, long maxDecodedBytes)
+      implements PageCounter {
 
     @Override
     public PdfInspection count(Path file, int maxPages) throws IOException {
+      // The file is at most the upload limit (10 MB), so reading it whole is bounded.
+      if (DecodeBudget.exceeds(Files.readAllBytes(file), maxDecodedBytes)) {
+        return new PdfInspection.Refused(RejectionReason.DECOMPRESSION_LIMIT);
+      }
       MemoryUsageSetting memory =
           MemoryUsageSetting.setupMixed(MAX_PARSER_MEMORY, MAX_PARSER_SCRATCH)
               .setTempDir(scratchDirectory.toFile());

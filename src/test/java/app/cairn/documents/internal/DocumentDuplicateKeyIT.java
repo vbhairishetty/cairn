@@ -13,7 +13,6 @@ import app.cairn.documents.SyntheticPdfs;
 import app.cairn.documents.UploadTestData;
 import java.io.ByteArrayInputStream;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -30,7 +29,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  * The lost race, made deterministic: another upload inserts the same file between this upload's
  * lookup and its insert, so the real unique constraint on sha256 decides.
  */
-// Eight uploads parse at once in the concurrency tests, above the default cap of 2 live parses.
+// Same settings as the other upload ITs so they share one context; their concurrency tests run
+// eight parses at once, above the default cap of 2. This test runs one upload.
 @SpringBootTest(
     classes = CairnApplication.class,
     properties = {"cairn.jobs.worker-enabled=false", "cairn.documents.max-live-parses=8"})
@@ -51,8 +51,7 @@ class DocumentDuplicateKeyIT {
   @BeforeEach
   void startEmpty() {
     data.reset();
-    inspector =
-        new PdfInspector(50, properties.parseTimeout(), 2, Duration.ZERO, properties.dataDir());
+    inspector = new PdfInspector(properties);
   }
 
   @AfterEach

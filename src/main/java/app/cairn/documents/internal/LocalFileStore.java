@@ -4,11 +4,13 @@ import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.FileAttribute;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.nio.file.attribute.UserPrincipal;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -31,6 +33,12 @@ final class LocalFileStore implements FileStore {
   private static final Pattern SCRATCH_NAME = Pattern.compile("PDFBox[0-9]+\\.tmp");
   private static final Pattern STORED_NAME =
       Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.pdf");
+  // Tomcat names its part files upload_<uuid with underscores>_<counter>.tmp.
+  private static final Pattern PART_NAME =
+      Pattern.compile(
+          "upload_[0-9a-f]{8}_[0-9a-f]{4}_[0-9a-f]{4}_[0-9a-f]{4}_[0-9a-f]{12}_[0-9]{8,}\\.tmp");
+  private static final String MULTIPART_NOT_OURS =
+      "cairn.documents.data-dir/multipart must be a folder owned by Cairn";
   private static final Set<PosixFilePermission> OWNER_ONLY =
       PosixFilePermissions.fromString("rw-------");
   private static final Set<PosixFilePermission> OWNER_ONLY_DIRECTORY =
@@ -42,7 +50,8 @@ final class LocalFileStore implements FileStore {
   /**
    * Fails when the directory is missing or cannot be written, so a bad setting stops startup. The
    * message names the setting, not the path, which may contain the user's account name. Creates the
-   * owner-only folder the servlet container buffers multipart parts in.
+   * owner-only folder the servlet container buffers multipart parts in, or accepts an existing one
+   * only if it is a real folder owned by this process's user.
    */
   LocalFileStore(Path directory) {
     this.directory = directory.toAbsolutePath().normalize();
@@ -50,13 +59,16 @@ final class LocalFileStore implements FileStore {
     if (!Files.isDirectory(this.directory)) {
       throw new IllegalStateException("cairn.documents.data-dir must be an existing directory");
     }
+    UserPrincipal processUser;
     try {
-      Files.delete(createTemp());
-      createMultipartDirectory();
+      Path probe = createTemp();
+      processUser = Files.getOwner(probe, LinkOption.NOFOLLOW_LINKS);
+      Files.delete(probe);
     } catch (IOException e) {
       // The cause is left out: its message holds the path.
       throw new IllegalStateException("cairn.documents.data-dir must be writable");
     }
+    prepareMultipartDirectory(processUser);
   }
 
   /** Where the servlet container buffers multipart parts. */
@@ -64,29 +76,33 @@ final class LocalFileStore implements FileStore {
     return directory.resolve(MULTIPART);
   }
 
+  /** What a startup cleanup did: files deleted, and stored PDFs with no document row (kept). */
+  record Leftovers(int removed, int orphanPdfs) {}
+
   /**
-   * Deletes what a killed process can leave behind: temporary uploads, PDFBox scratch files,
-   * container part files, and generated PDF names that no document row owns. Any other file is
-   * kept. Returns how many files were deleted.
+   * Deletes what a killed process can leave behind and that was never committed: temporary uploads,
+   * PDFBox scratch files and container part files. A generated PDF with no document row is only
+   * counted, never deleted, so a wrong or empty database cannot remove stored files. Any other file
+   * is kept.
    */
-  int removeLeftovers(Set<String> knownStorageNames) {
+  Leftovers removeLeftovers(Set<String> knownStorageNames) {
     int removed = 0;
+    int orphans = 0;
     for (Path file : regularFiles(directory)) {
       String name = file.getFileName().toString();
-      boolean leftover =
-          (name.startsWith(TEMP_PREFIX) && name.endsWith(TEMP_SUFFIX))
-              || SCRATCH_NAME.matcher(name).matches()
-              || (STORED_NAME.matcher(name).matches() && !knownStorageNames.contains(name));
-      if (leftover && deleteQuietly(file)) {
-        removed++;
+      if ((name.startsWith(TEMP_PREFIX) && name.endsWith(TEMP_SUFFIX))
+          || SCRATCH_NAME.matcher(name).matches()) {
+        removed += deleteQuietly(file) ? 1 : 0;
+      } else if (STORED_NAME.matcher(name).matches() && !knownStorageNames.contains(name)) {
+        orphans++;
       }
     }
     for (Path file : regularFiles(multipartDirectory())) {
-      if (deleteQuietly(file)) {
-        removed++;
+      if (PART_NAME.matcher(file.getFileName().toString()).matches()) {
+        removed += deleteQuietly(file) ? 1 : 0;
       }
     }
-    return removed;
+    return new Leftovers(removed, orphans);
   }
 
   @Override
@@ -162,19 +178,31 @@ final class LocalFileStore implements FileStore {
     }
   }
 
-  private void createMultipartDirectory() throws IOException {
+  // Never follows a link and never changes a folder Cairn did not create.
+  private void prepareMultipartDirectory(UserPrincipal processUser) {
     Path multipart = multipartDirectory();
-    if (!Files.isDirectory(multipart)) {
-      Files.createDirectory(multipart);
-    }
-    if (posix) {
-      Files.setPosixFilePermissions(multipart, OWNER_ONLY_DIRECTORY);
+    try {
+      if (Files.exists(multipart, LinkOption.NOFOLLOW_LINKS)) {
+        if (!Files.isDirectory(multipart, LinkOption.NOFOLLOW_LINKS)
+            || !processUser.equals(Files.getOwner(multipart, LinkOption.NOFOLLOW_LINKS))) {
+          throw new IllegalStateException(MULTIPART_NOT_OURS);
+        }
+        return;
+      }
+      if (posix) {
+        Files.createDirectory(
+            multipart, PosixFilePermissions.asFileAttribute(OWNER_ONLY_DIRECTORY));
+      } else {
+        Files.createDirectory(multipart);
+      }
+    } catch (IOException e) {
+      throw new IllegalStateException(MULTIPART_NOT_OURS);
     }
   }
 
   private static List<Path> regularFiles(Path folder) {
     try (Stream<Path> listing = Files.list(folder)) {
-      return listing.filter(Files::isRegularFile).toList();
+      return listing.filter(file -> Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)).toList();
     } catch (IOException e) {
       log.warn("could not list data directory errorType={}", e.getClass().getSimpleName());
       return List.of();
