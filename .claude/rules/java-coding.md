@@ -39,9 +39,10 @@ Style), so these rules cover what a formatter cannot check.
 
 ## Money, numbers and time
 
-- Money is the `common.Money` value type wrapping `BigDecimal` with scale 2 and
-  `RoundingMode.HALF_EVEN`. Never use `double`, `float` or `BigDecimal.equals` for comparing
-  money; use `compareTo`.
+- Money is the `common.Money` value type wrapping `BigDecimal` with scale 2. Round money
+  HALF_UP (away from zero for negatives), once, at the end of a calculation (per event, design
+  section 6). Compute differences from already-rounded amounts. Never use `double`, `float` or
+  `BigDecimal.equals` for comparing money; use `compareTo`.
 - Percentages are `BigDecimal` fractions (0.20 for 20%), named with a `Rate` suffix.
 - Dates use `java.time` (`LocalDate`, `Instant`). Inject `Clock`. Never parse dates with
   default locale or time zone assumptions.
