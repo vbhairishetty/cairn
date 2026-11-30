@@ -35,15 +35,19 @@ class DefaultJobQueue implements JobQueue {
   public UUID enqueue(JobType type, UUID documentId) {
     Objects.requireNonNull(type, "type");
     Objects.requireNonNull(documentId, "documentId");
-    UUID id = UUID.randomUUID();
-    if (repository.insertIfAbsent(id, type, documentId, now())) {
-      log.info("job queued jobId={} documentId={} type={}", id, documentId, type.code());
-      return id;
+    // A conflicting row may be deleted between the insert and the select, so try twice.
+    for (int attempt = 0; attempt < 2; attempt++) {
+      UUID id = UUID.randomUUID();
+      if (repository.insertIfAbsent(id, type, documentId, now())) {
+        log.info("job queued jobId={} documentId={} type={}", id, documentId, type.code());
+        return id;
+      }
+      Optional<UUID> existing = repository.findId(type, documentId);
+      if (existing.isPresent()) {
+        return existing.get();
+      }
     }
-    // The insert lost to an existing or concurrent row, which is committed by now.
-    return repository
-        .findId(type, documentId)
-        .orElseThrow(() -> new IllegalStateException("job row missing after conflict"));
+    throw new EnqueueConflictException();
   }
 
   @Override
