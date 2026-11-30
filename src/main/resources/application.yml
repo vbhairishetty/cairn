@@ -11,5 +11,7 @@ spring:
     # Each new module appends its schema here and its folder to locations.
     schemas:
       - documents
+      - jobs
     locations:
       - classpath:db/migration/documents
+      - classpath:db/migration/jobs
