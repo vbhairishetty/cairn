@@ -63,6 +63,9 @@ pass, and would have failed without the change.
 - Only public SBC documents (published by insurers, employers or state exchanges) or
   synthetic documents. Record the source URL of each fixture in
   `src/test/resources/fixtures/sbc/SOURCES.md`.
+- Fixture PDFs are not committed. Each is listed in `src/test/resources/fixtures/sbc/MANIFEST`
+  with its SHA-256 and URL, and `scripts/fixtures/fetch-sbc-fixtures.sh` downloads it into the
+  git-ignored `pdf/` folder and fails unless the SHA-256 matches.
 - Golden JSON is checked by hand by the orchestrator before it is trusted. Note who checked it
   and when in `SOURCES.md`.
 - No real personal data in any fixture.
