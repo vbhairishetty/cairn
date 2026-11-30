@@ -13,8 +13,8 @@ cards (DRAFT to READY) in `/plan-day`.
 | T-002 | Modularity test and module root packages for all modules | sde1-implementer | DONE (PR #13) | T-001 |
 | T-003 | `docker-compose.yml` (Postgres with pgvector, ports on `127.0.0.1` only) and first Flyway migration | sde1-implementer (medium risk: TM-07, credentials) | DONE (PR #14) | T-001 |
 | T-004 | CI workflow: build, gates, CodeQL, dependency review; Dependabot config; jqwik behavioral check | sde1-implementer | DONE (PR #7) | T-001, T-009 |
-| T-005 | `common.Money` and `SourceRef` value types with property tests | sde2-implementer | IN_PROGRESS | T-002 |
-| T-006 | Golden JSON for the first SBC fixture and `cairn-plan-v1.json` schema, checked by hand | orchestrator | READY (needs public SBC PDFs) | - |
+| T-005 | `common.Money` and `SourceRef` value types with property tests | sde2-implementer | DONE (PR #16) | T-002 |
+| T-006 | Golden JSON for the first SBC fixture and `cairn-plan-v1.json` schema, checked by hand | orchestrator | IN_REVIEW | - |
 | T-007 | Find and cite the CMS coverage-example claim data; draft `sbc-coverage-examples.yaml` | orchestrator | DONE (PR #6) | - |
 | T-008 | README and Apache-2.0 license | junior-implementer | DONE (PR #3) | T-001 |
 | T-009 | Remove jqwik, ban it in the build, reword rule 5 | sde1-implementer | DONE (PR #4) | T-001 |
@@ -82,6 +82,34 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
   `Money.of` if they can occur. Also (security S4, Low): `precision()` costs about 0.1 to 0.3 s
   on a BigDecimal with a million-digit unscaled value; if a mapper can build such values, add a
   `unscaledValue().bitLength()` pre-check. Text input is already capped at 32 characters.
+- Engine card (T-006 review R2, Medium; needs a director decision): a single "Emergency room
+  care" row maps to `er_facility` and `er_physician` is not printed (director, 2026-11-30), but
+  the High scenario (design line ~377) and CLI `--er N` (line ~444) add both `er_facility` and
+  `er_physician` events, and a missing rule makes the estimate incomplete and never ranked. So
+  every SBC on the current federal template could never be ranked in High or with `--er`. The
+  data model also has nowhere to store `not_printed`. Decide how a not-printed `er_physician` is
+  priced (for example, covered by the `er_facility` rule) before the engine card is written;
+  this joins the per-visit copay question below.
+- Engine card (T-006 review R8, Low): this SBC prints "$15 / visit" for in-network preventive
+  care, while engine step 1 makes in-network preventive care $0. Show why the estimate differs
+  from the printed rule.
+- Parser and normalize cards (T-006 reviews, Low): an overall deductible with no tier split is
+  recorded for both tiers only when it is "$0"; any other amount without a tier goes to review
+  (R5). `deductible_applies` is null for `not_covered` and `unparsed` in the plan format, but the
+  `cost_rule` column is a plain `boolean`; align them (R9). Coverage-example sources are text
+  only ("$0" appears 13 times on page 6) until cell IDs exist (R7).
+- JSON Schema validator card (T-006 reviews, Low): the validator ADR must disable remote
+  retrieval and load the 2020-12 meta-schema from the classpath (security S4; the `$id` is now
+  `urn:cairn:schema:plan:v1`); turn on format checking; add code checks for what JSON Schema
+  cannot express: unique (`service`, `network`), unique scenario, end date not before start,
+  `end_page` not before `page`, and non-empty `cost_rules` and `coverage_examples` (review R4).
+- First golden test card (T-006 security note): golden tests must fail, not skip, when `pdf/`
+  is empty, CI must run `scripts/fixtures/fetch-sbc-fixtures.sh` (a new, hash-pinned CI
+  download), and add the TM-17 guard that no PDF is tracked, matched case-insensitively
+  (`git ls-files ':(icase)*.pdf'`), because macOS `core.ignorecase` hides mixed-case names
+  such as `x.Pdf` that `.gitignore` misses on Linux (T-006 review N2).
+  Also report a non-200 response from the fetch script clearly (`--write-out '%{http_code}'`):
+  a 3xx now fails closed but shows up as a SHA-256 mismatch on an empty body (T-006 security N1).
 - Rules loader card (T-007 security review, proposed TM-09a): parse rules YAML safely into typed
   records (SafeConstructor or Jackson YAML, no tags, no aliases, code-point limit, unknown
   fields rejected); amounts must be quoted strings parsed to `BigDecimal`; dates as `LocalDate`;

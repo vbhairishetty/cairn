@@ -1,0 +1,63 @@
+# SBC fixture sources
+
+Fixture PDFs are public Summaries of Benefits and Coverage. They are not committed: each is
+listed in `MANIFEST` with its SHA-256 and URL, and `scripts/fixtures/fetch-sbc-fixtures.sh`
+downloads it into the git-ignored `pdf/` folder and fails unless the SHA-256 matches.
+
+## kaiser-seattle-most-standard-2026.pdf
+
+| Field | Value |
+| --- | --- |
+| Plan | City Of Seattle – Most Standard (HMO), coverage period 01/01/2026 – 12/31/2026 |
+| Publisher | City of Seattle, Human Resources (Benefits); plan underwritten by Kaiser Foundation Health Plan of Washington |
+| Source URL | https://www.seattle.gov/documents/Departments/HumanResources/Benefits/Kaiser/2026_SBC_Most_Standard.pdf |
+| SHA-256 | `cacff9d7d4ae49c5ed12521655cfabd0b6e6293a1745f3a347c38968a6efe6a2` |
+| Size and pages | 355,745 bytes, 6 pages, PDF 1.7, text layer present (form number RQ-208709-1) |
+| Fetched | 2026-11-23 (research), re-fetched 2026-11-30; same SHA-256 both times |
+| Personal data | None. It is the blank plan summary an employer publishes for all employees: no member name, ID, address or claims |
+| Golden file | `kaiser-seattle-most-standard-2026.golden.json`, format `src/main/resources/schema/cairn-plan-v1.json` |
+
+### How the golden file was made
+
+- Cell text was read from page images rendered by Apache PDFBox 3.0.5 and checked against
+  PDFBox's text extraction. `source.text` is the cell text with line breaks joined by single
+  spaces and runs of whitespace collapsed; nothing else is changed, so typos in the PDF stay
+  (for example "guidelines , when" and "process..").
+  A word hyphenated at a line end keeps the joining space: "60-" then "day" becomes "60- day"
+  in the rehabilitation and habilitation notes.
+- A cell split across a page break has `page` and `end_page`; its `text` is the two halves
+  joined, without the page footer and repeated header between them.
+- Types follow the section 3 grammar, plus the director's bare-copay form (2026-11-30):
+  "$15 / visit" and "$200 / admission" are `copay` with `deductible_applies = true`.
+- "Emergency room care" maps to `er_facility`; `er_physician` is listed in `not_printed`
+  (director, 2026-11-30).
+- A limitations cell that says "None" is recorded as `limits_note: null`.
+- The deductible cell says "$0" with no tier split; it is recorded for both the individual and
+  the family tier, in network. The SBC prints no out-of-network deductible or out-of-pocket
+  limit, so none is recorded.
+
+### Cells the grammar does not cover (for the parser card)
+
+Recorded as `unparsed` with their raw text, never mapped to a guess (all in network):
+
+| Service | Cell text |
+| --- | --- |
+| `generic_rx` | $15 (retail); $45 (mail order) / prescription |
+| `preferred_brand_rx` | $30 (retail); $90 (mail order) / prescription |
+| `non_preferred_brand_rx` | Applicable Preferred generic or Preferred brand cost shares apply. |
+| `specialty_rx` | Applicable Preferred generic or Preferred brand cost shares apply. |
+| `rehabilitation` | Outpatient: $15 / visit Inpatient: $200 / admission |
+| `habilitation` | Outpatient: $15 / visit Inpatient: $200 / admission |
+| `child_eye_exam` | $15 / visit for refractive exam |
+
+Worth noting for the engine: preventive care shows "$15 / visit" in network, and the limitation
+says services that are not preventive may cost more. That is what the SBC prints, so the golden
+file records it as a copay.
+
+### Checks
+
+| Check | Who | When | Result |
+| --- | --- | --- | --- |
+| Every value against the page images (30 service rows x 2 networks, 4 limits, 3 coverage examples, header) | Orchestrator | 2026-11-30 | All values match. All 130 `source.text` values are found in the PDFBox text (the two page-spanning cells checked half by half). The file validates against `cairn-plan-v1.json` (Draft 2020-12, checked locally with `jsonschema` 4.23.0; eight deliberately broken copies are rejected) |
+| Ten values re-checked against the PDF (p1 plan type and out-of-pocket, p2 preventive, generic_rx, out-of-network ER and the ER note to p3, p3 out-of-network ambulance and the habilitation note to p4, p4 DME, p6 fracture and baby totals) | Independent reviewer | 2026-11-30 | All ten match; all 30 rows present for both networks |
+| Five values spot-checked against the PDF (p1 out-of-pocket limit, p2 emergency room care both networks, p3 hospital facility fee, p4 durable medical equipment, p6 Peg's copayments, limits and total) | Director | 2026-11-30 | All five match |

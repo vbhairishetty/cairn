@@ -1,7 +1,7 @@
 ---
 id: T-006
 title: Add the first public SBC fixture, its golden JSON and the plan schema
-status: READY
+status: IN_REVIEW
 complexity: medium
 risk: high
 agent: orchestrator
@@ -41,10 +41,13 @@ from different insurers. This card uses the first one; later cards add the rest.
 
    Every value carries a `source` with the page and the exact cell text. Money is a decimal
    string with two places, and rates have four places.
-2. Given the first public SBC, When it is added as
-   `src/test/resources/fixtures/sbc/<insurer>-<plan>-<year>.pdf`, Then `SOURCES.md` records its
-   public source URL, the date fetched, the publisher, and a statement that it contains no
-   member data.
+2. Given the first public SBC, When it is registered as
+   `<insurer>-<plan>-<year>.pdf` in `src/test/resources/fixtures/sbc/MANIFEST` (SHA-256, file
+   name, URL), Then the PDF itself is not committed: `scripts/fixtures/fetch-sbc-fixtures.sh`
+   downloads it over HTTPS into the git-ignored `src/test/resources/fixtures/sbc/pdf/` and fails
+   unless its SHA-256 matches. `SOURCES.md` records its public source URL, the SHA-256, the date
+   fetched, the publisher, and a statement that it contains no member data (director decision,
+   2026-11-23: do not commit PDFs).
 3. Given the PDF, When `<same-name>.golden.json` is written by hand, Then:
    - it conforms to the schema
    - it covers every service row in the SBC's services table for every network column
@@ -70,7 +73,11 @@ from different insurers. This card uses the first one; later cards add the rest.
 | Action | Path | Purpose |
 | --- | --- | --- |
 | create | `src/main/resources/schema/cairn-plan-v1.json` | plan format, version 1 |
-| create | `src/test/resources/fixtures/sbc/<name>.pdf` | first public SBC |
+| create | `src/test/resources/fixtures/sbc/MANIFEST` | SHA-256, file name and URL of each fixture PDF |
+| create | `scripts/fixtures/fetch-sbc-fixtures.sh` | download and verify the PDFs into the git-ignored `pdf/` folder |
+| modify | `.gitignore` | ignore `src/test/resources/fixtures/sbc/pdf/` |
+| modify | `.claude/rules/testing.md` | the fixture download rule (director-approved) |
+| modify | `docs/designs/cairn.md` | the bare-copay grammar form and the single ER row (director decisions below) |
 | create | `src/test/resources/fixtures/sbc/<name>.golden.json` | hand-checked expected plan |
 | create | `src/test/resources/fixtures/sbc/SOURCES.md` | sources and the hand-check record |
 
@@ -109,7 +116,18 @@ All gates in `/verify-gates` pass.
 - [ ] Director spot check done
 - [ ] Director merged the pull request
 
+## Decisions (director)
+
+- 2026-11-23: the orchestrator finds the SBCs; the first is the City of Seattle Kaiser
+  Permanente "Most Standard" HMO SBC for 2026 (government publisher, simple layout). PDFs are
+  not committed; each is recorded by URL and SHA-256 with a download-and-verify script.
+- 2026-11-30: a bare copay ("$15 / visit", "$200 / admission") is `copay` with
+  `deductible_applies = true`, because every SBC chart states that copays and coinsurance apply
+  after the deductible, if one applies. Added to the design's section 3 grammar.
+- 2026-11-30: a single "Emergency room care" row (the current federal template) maps to
+  `er_facility`; `er_physician` is recorded as not printed. How one ER copay covers facility and
+  physician claims on the same visit is an engine-card question (already in TASKS.md).
+
 ## Open questions
 
-- The director supplies the public SBC PDFs, or approves the orchestrator finding them from
-  insurer or state exchange websites.
+- none

@@ -23,3 +23,9 @@ target/
 # Compose overrides could republish ports (TM-07)
 docker-compose.override.y*ml
 compose.override.y*ml
+
+# SBC fixture PDFs are downloaded and verified by scripts/fixtures/fetch-sbc-fixtures.sh
+src/test/resources/fixtures/sbc/pdf/
+# Any PDF under fixtures is a downloaded fixture, never a committed file (TM-17).
+src/test/resources/fixtures/**/*.pdf
+src/test/resources/fixtures/**/*.PDF

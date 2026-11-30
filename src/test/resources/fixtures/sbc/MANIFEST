@@ -1,0 +1,3 @@
+# SBC fixture PDFs, downloaded and verified by scripts/fixtures/fetch-sbc-fixtures.sh.
+# Format: <sha256> <file name> <https URL>. Sources and checks are in SOURCES.md.
+cacff9d7d4ae49c5ed12521655cfabd0b6e6293a1745f3a347c38968a6efe6a2 kaiser-seattle-most-standard-2026.pdf https://www.seattle.gov/documents/Departments/HumanResources/Benefits/Kaiser/2026_SBC_Most_Standard.pdf
