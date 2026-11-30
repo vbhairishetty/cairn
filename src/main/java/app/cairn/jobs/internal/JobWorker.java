@@ -16,6 +16,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
 import org.slf4j.Logger;
@@ -25,7 +31,7 @@ import org.slf4j.LoggerFactory;
  * Claims due jobs and runs their handlers. Logs carry job ids, document ids, codes and exception
  * class names only, never exception messages (TM-08).
  */
-public class JobWorker {
+public class JobWorker implements AutoCloseable {
 
   private static final Logger log = LoggerFactory.getLogger(JobWorker.class);
 
@@ -34,6 +40,15 @@ public class JobWorker {
   private final RetryPolicy retryPolicy;
   private final Clock clock;
   private final Duration lease;
+  private final Duration handlerTimeout;
+  // A new thread when the last one is still busy, so a handler that ignores its interrupt cannot
+  // block later jobs.
+  private final ExecutorService handlerThreads =
+      Executors.newCachedThreadPool(runnable -> {
+        Thread thread = new Thread(runnable, "cairn-job-handler");
+        thread.setDaemon(true);
+        return thread;
+      });
   private final String workerId;
 
   // Guards paused and inFlight together, so after pause() returns no new claim can start.
@@ -54,6 +69,7 @@ public class JobWorker {
     this.retryPolicy = Objects.requireNonNull(retryPolicy, "retryPolicy");
     this.clock = Objects.requireNonNull(clock, "clock");
     this.lease = properties.lease();
+    this.handlerTimeout = properties.handlerTimeout();
     this.workerId = Objects.requireNonNull(workerId, "workerId");
   }
 
@@ -78,6 +94,12 @@ public class JobWorker {
     } finally {
       exit();
     }
+  }
+
+  /** Stops the handler threads; a call still running is interrupted. */
+  @Override
+  public void close() {
+    handlerThreads.shutdownNow();
   }
 
   void pause() {
@@ -130,20 +152,37 @@ public class JobWorker {
     }
   }
 
+  // Runs the handler on its own thread under the time limit. Nothing it throws escapes, not even
+  // an Error, so the claim is always recorded through the fenced update and the worker keeps
+  // running. Only class names are logged, since a message may hold document text.
   private JobOutcome handle(ClaimedJob job) {
+    JobHandler handler = handlers.get(job.type());
+    Future<JobOutcome> call = handlerThreads.submit(() -> handler.handle(job.documentId()));
     try {
-      JobOutcome outcome = handlers.get(job.type()).handle(job.documentId());
+      JobOutcome outcome = call.get(handlerTimeout.toNanos(), TimeUnit.NANOSECONDS);
       return outcome == null ? JobOutcome.failure(JobErrorCode.INTERNAL_ERROR) : outcome;
-    } catch (RuntimeException e) {
-      // The message may hold document text, so only the class name is logged.
-      log.warn(
-          "job attempt threw jobId={} documentId={} attempt={} exception={}",
-          job.id(),
-          job.documentId(),
-          job.attempt(),
-          e.getClass().getName());
-      return JobOutcome.failure(JobErrorCode.INTERNAL_ERROR);
+    } catch (ExecutionException e) {
+      Throwable cause = e.getCause() == null ? e : e.getCause();
+      logAttemptProblem(job, "threw", cause.getClass().getName());
+    } catch (TimeoutException e) {
+      call.cancel(true);
+      logAttemptProblem(job, "ran past its time limit", "none");
+    } catch (InterruptedException e) {
+      call.cancel(true);
+      Thread.currentThread().interrupt();
+      logAttemptProblem(job, "was interrupted", "none");
     }
+    return JobOutcome.failure(JobErrorCode.INTERNAL_ERROR);
+  }
+
+  private static void logAttemptProblem(ClaimedJob job, String what, String exception) {
+    log.warn(
+        "job attempt {} jobId={} documentId={} attempt={} exception={}",
+        what,
+        job.id(),
+        job.documentId(),
+        job.attempt(),
+        exception);
   }
 
   private boolean recordSuccess(ClaimedJob job, Instant now) {

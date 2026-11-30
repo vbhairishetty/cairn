@@ -11,7 +11,8 @@ import org.junit.jupiter.api.Test;
 class JobWorkerTest {
 
   private final JobsProperties properties =
-      new JobsProperties(Duration.ofSeconds(1), Duration.ofMinutes(10), true);
+      new JobsProperties(
+          Duration.ofSeconds(1), Duration.ofMinutes(10), Duration.ofMinutes(5), true);
 
   @Test
   void twoHandlersForTheSameTypeStopStartup() {

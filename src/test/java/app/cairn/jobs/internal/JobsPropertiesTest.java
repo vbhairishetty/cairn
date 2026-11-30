@@ -16,12 +16,13 @@ class JobsPropertiesTest {
       new ApplicationContextRunner().withUserConfiguration(PropertiesOnly.class);
 
   @Test
-  void defaultsAreAOneSecondPollATenMinuteLeaseAndARunningWorker() {
+  void defaultsAreAOneSecondPollATenMinuteLeaseAFiveMinuteHandlerLimitAndARunningWorker() {
     runner.run(context -> {
       JobsProperties properties = context.getBean(JobsProperties.class);
 
       assertThat(properties.pollInterval()).isEqualTo(Duration.ofSeconds(1));
       assertThat(properties.lease()).isEqualTo(Duration.ofMinutes(10));
+      assertThat(properties.handlerTimeout()).isEqualTo(Duration.ofMinutes(5));
       assertThat(properties.workerEnabled()).isTrue();
     });
   }
@@ -32,21 +33,37 @@ class JobsPropertiesTest {
         .withPropertyValues(
             "cairn.jobs.poll-interval=250ms",
             "cairn.jobs.lease=5m",
+            "cairn.jobs.handler-timeout=90s",
             "cairn.jobs.worker-enabled=false")
         .run(context -> {
           JobsProperties properties = context.getBean(JobsProperties.class);
 
           assertThat(properties.pollInterval()).isEqualTo(Duration.ofMillis(250));
           assertThat(properties.lease()).isEqualTo(Duration.ofMinutes(5));
+          assertThat(properties.handlerTimeout()).isEqualTo(Duration.ofSeconds(90));
           assertThat(properties.workerEnabled()).isFalse();
         });
   }
 
-  @ParameterizedTest(name = "poll-interval={0}, lease={1} is rejected")
-  @CsvSource({"0s, 10m", "-1s, 10m", "1s, 0s", "1s, -1m", "10m, 10m", "20m, 10m"})
-  void invalidDurationsStopTheContext(String pollInterval, String lease) {
+  @ParameterizedTest(name = "poll-interval={0}, lease={1}, handler-timeout={2} is rejected")
+  @CsvSource({
+    "0s, 10m, 5m",
+    "-1s, 10m, 5m",
+    "1s, 0s, 5m",
+    "1s, -1m, 5m",
+    "10m, 10m, 5m",
+    "20m, 10m, 5m",
+    "1s, 10m, 0s",
+    "1s, 10m, -1s",
+    "1s, 10m, 10m",
+    "1s, 10m, 11m"
+  })
+  void invalidDurationsStopTheContext(String pollInterval, String lease, String handlerTimeout) {
     runner
-        .withPropertyValues("cairn.jobs.poll-interval=" + pollInterval, "cairn.jobs.lease=" + lease)
+        .withPropertyValues(
+            "cairn.jobs.poll-interval=" + pollInterval,
+            "cairn.jobs.lease=" + lease,
+            "cairn.jobs.handler-timeout=" + handlerTimeout)
         .run(context ->
             assertThat(context)
                 .hasFailed()

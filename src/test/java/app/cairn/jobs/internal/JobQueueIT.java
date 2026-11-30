@@ -13,6 +13,7 @@ import app.cairn.jobs.JobType;
 import app.cairn.jobs.JobView;
 import app.cairn.jobs.UnknownJobException;
 import java.time.Duration;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -267,6 +268,91 @@ class JobQueueIT {
   }
 
   @Test
+  void errorThrownByHandlerRequeuesWithInternalError() {
+    UUID id = jobs.enqueue(JobType.EXTRACT, documentId);
+    handler.willDo(doc -> {
+      throw new StackOverflowError();
+    });
+
+    boolean worked = worker.pollOnce();
+
+    assertThat(worked).isTrue();
+    assertThat(jobs.status(id).orElseThrow())
+        .isEqualTo(
+            new JobView(
+                id, JobType.EXTRACT, documentId, JobStatus.QUEUED, 1, JobErrorCode.INTERNAL_ERROR));
+    assertThat(row(id).lockedAt()).isNull();
+  }
+
+  @Test
+  void errorMessageIsNeverStoredOrLogged(CapturedOutput output) {
+    UUID id = jobs.enqueue(JobType.EXTRACT, documentId);
+    handler.willDo(doc -> {
+      throw new StackOverflowError(SECRET);
+    });
+
+    worker.pollOnce();
+
+    String storedRow =
+        jdbc.sql("select row_to_json(j)::text from jobs.job j where id = :id")
+            .param("id", id)
+            .query(String.class)
+            .single();
+    assertThat(storedRow).doesNotContain("ZZ-FAKE").contains("internal_error");
+    assertThat(output.getAll())
+        .doesNotContain("ZZ-FAKE")
+        .contains(id.toString())
+        .contains("java.lang.StackOverflowError");
+  }
+
+  @Test
+  void handlerThatRunsPastItsTimeLimitIsRequeuedAndTheNextJobRuns() {
+    UUID slowDocument = UUID.randomUUID();
+    UUID slow = jobs.enqueue(JobType.EXTRACT, slowDocument);
+    clock.advance(Duration.ofSeconds(1));
+    UUID next = jobs.enqueue(JobType.EXTRACT, documentId);
+    CountDownLatch neverReleased = new CountDownLatch(1);
+    handler.willDo(doc -> doc.equals(slowDocument) ? blockOn(neverReleased) : JobOutcome.success());
+    JobsProperties shortLimit =
+        new JobsProperties(
+            Duration.ofSeconds(1), Duration.ofMinutes(10), Duration.ofMillis(200), false);
+
+    try (JobWorker limited =
+        new JobWorker(
+            repository, List.of(handler), new RetryPolicy(), clock, shortLimit, "worker-limit")) {
+      limited.pollOnce();
+      limited.pollOnce();
+    } finally {
+      neverReleased.countDown();
+    }
+
+    assertThat(jobs.status(slow).orElseThrow())
+        .isEqualTo(
+            new JobView(
+                slow,
+                JobType.EXTRACT,
+                slowDocument,
+                JobStatus.QUEUED,
+                1,
+                JobErrorCode.INTERNAL_ERROR));
+    assertThat(row(slow).nextRunAt()).isEqualTo(START.plusSeconds(1).plusSeconds(30));
+    assertThat(jobs.status(next).orElseThrow().status()).isEqualTo(JobStatus.DONE);
+  }
+
+  @Test
+  void requeueOfAQueuedJobInBackoffResetsAttempts() {
+    UUID id = jobs.enqueue(JobType.EXTRACT, documentId);
+    handler.willThrow(new IllegalStateException("boom"));
+    worker.pollOnce();
+
+    jobs.requeue(id);
+
+    assertThat(jobs.status(id).orElseThrow())
+        .isEqualTo(new JobView(id, JobType.EXTRACT, documentId, JobStatus.QUEUED, 0, null));
+    assertThat(row(id).nextRunAt()).isEqualTo(START);
+  }
+
+  @Test
   void requeueOfAFailedJobQueuesItWithAttemptsReset() {
     UUID id = jobs.enqueue(JobType.EXTRACT, documentId);
     handler.willReturn(JobOutcome.failure(JobErrorCode.NEEDS_OCR));
@@ -322,6 +408,16 @@ class JobQueueIT {
   @Test
   void statusOfAnUnknownJobIsEmpty() {
     assertThat(jobs.status(UUID.randomUUID())).isEmpty();
+  }
+
+  // Blocks until released, interrupted by the worker's time limit, or 30 seconds pass.
+  private static JobOutcome blockOn(CountDownLatch latch) {
+    try {
+      latch.await(30, TimeUnit.SECONDS);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
+    return JobOutcome.success();
   }
 
   private UUID enqueueAfter(CountDownLatch start) throws InterruptedException {

@@ -71,14 +71,15 @@ class JobScheduler implements SmartLifecycle {
     return executor != null;
   }
 
-  // An exception must not escape: the executor would cancel every later run.
+  // Nothing may escape, not even an Error: the executor would silently cancel every later run.
+  // Only the class name is logged, since a message may hold document text.
   private void drain() {
     try {
       while (worker.pollOnce()) {
         // keep going until nothing is due
       }
-    } catch (RuntimeException e) {
-      log.error("job poll failed exception={}", e.getClass().getName());
+    } catch (Throwable t) {
+      log.error("job poll failed exception={}", t.getClass().getName());
     }
   }
 }

@@ -63,6 +63,21 @@ class JobWorkerPauseIT {
   }
 
   @Test
+  void schedulerKeepsRunningAfterAHandlerThrowsAnError() {
+    UUID failing = UUID.randomUUID();
+    handler.throwFor(failing, new StackOverflowError());
+    UUID a = jobs.enqueue(JobType.EXTRACT, failing);
+    await()
+        .atMost(WAIT)
+        .until(() -> jobs.status(a).orElseThrow().lastErrorCode() == JobErrorCode.INTERNAL_ERROR);
+
+    UUID b = jobs.enqueue(JobType.EXTRACT, UUID.randomUUID());
+
+    await().atMost(WAIT).until(() -> status(b) == JobStatus.DONE);
+    assertThat(status(a)).isEqualTo(JobStatus.QUEUED);
+  }
+
+  @Test
   void pausedWorkerClaimsNoNewJob() {
     jobs.pause();
 
@@ -137,6 +152,8 @@ class JobWorkerPauseIT {
     private final AtomicReference<CountDownLatch> gate =
         new AtomicReference<>(new CountDownLatch(0));
     private final AtomicInteger calls = new AtomicInteger();
+    private final AtomicReference<UUID> failFor = new AtomicReference<>();
+    private final AtomicReference<Error> error = new AtomicReference<>();
 
     void close() {
       gate.set(new CountDownLatch(1));
@@ -148,6 +165,12 @@ class JobWorkerPauseIT {
 
     void resetCalls() {
       calls.set(0);
+      failFor.set(null);
+    }
+
+    void throwFor(UUID documentId, Error error) {
+      failFor.set(documentId);
+      this.error.set(error);
     }
 
     int calls() {
@@ -162,6 +185,9 @@ class JobWorkerPauseIT {
     @Override
     public JobOutcome handle(UUID documentId) {
       calls.incrementAndGet();
+      if (documentId.equals(failFor.get())) {
+        throw error.get();
+      }
       try {
         if (!gate.get().await(30, TimeUnit.SECONDS)) {
           return JobOutcome.failure(JobErrorCode.PARSE_TIMEOUT);
