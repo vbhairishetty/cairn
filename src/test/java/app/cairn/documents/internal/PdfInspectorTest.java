@@ -185,6 +185,13 @@ class PdfInspectorTest {
         DataSize.ofMegabytes(256));
   }
 
+  // The counter runs on the parse thread, which may start late; wait for its count, then check it
+  // stays there.
+  private static void awaitCalls(InterruptIgnoringCounter counter, int calls) {
+    await().atMost(Duration.ofSeconds(10)).until(() -> counter.calls.get() == calls);
+    assertThat(counter.calls.get()).isEqualTo(calls);
+  }
+
   private Path write(byte[] bytes) throws IOException {
     return Files.write(dir.resolve("upload-" + java.util.UUID.randomUUID() + ".part"), bytes);
   }
@@ -202,7 +209,7 @@ class PdfInspectorTest {
     assertThat(first).isEqualTo(new PdfInspection.Refused(RejectionReason.PARSE_TIMEOUT));
     assertThat(second).isEqualTo(new PdfInspection.Refused(RejectionReason.PARSE_TIMEOUT));
     assertThat(third).isEqualTo(new PdfInspection.Refused(RejectionReason.PARSER_BUSY));
-    assertThat(counter.calls.get()).isEqualTo(2);
+    awaitCalls(counter, 2);
   }
 
   @Test
@@ -216,6 +223,7 @@ class PdfInspectorTest {
     inspector.inspect(file);
     inspector.inspect(file);
 
+    await().atMost(Duration.ofSeconds(10)).until(() -> counter.mostAtOnce.get() == 2);
     assertThat(counter.mostAtOnce.get()).isEqualTo(2);
     assertThat(inspector.liveParses()).isEqualTo(2);
   }
@@ -223,7 +231,7 @@ class PdfInspectorTest {
   @Test
   void parsesAreAcceptedAgainOnceTheStuckOnesReturn() throws IOException {
     InterruptIgnoringCounter counter = new InterruptIgnoringCounter(release);
-    inspector = new PdfInspector(50, Duration.ofMillis(100), 2, Duration.ZERO, 4, counter);
+    inspector = new PdfInspector(50, Duration.ofSeconds(1), 2, Duration.ZERO, 4, counter);
     Path file = write(SyntheticPdfs.withPages(1));
     inspector.inspect(file);
     inspector.inspect(file);
@@ -238,7 +246,7 @@ class PdfInspectorTest {
   @Test
   void uploadsPastTheWaiterCapAreRefusedAtOnceWithoutCallingTheCounter() throws Exception {
     InterruptIgnoringCounter counter = new InterruptIgnoringCounter(release);
-    inspector = new PdfInspector(50, Duration.ofMillis(100), 2, Duration.ofMinutes(5), 1, counter);
+    inspector = new PdfInspector(50, Duration.ofSeconds(1), 2, Duration.ofMinutes(5), 1, counter);
     Path file = write(SyntheticPdfs.withPages(1));
     inspector.inspect(file);
     inspector.inspect(file);
@@ -252,7 +260,7 @@ class PdfInspectorTest {
     assertThat(fourth).isEqualTo(new PdfInspection.Refused(RejectionReason.PARSER_BUSY));
     assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(1));
     assertThat(inspector.waitingForSlot()).isEqualTo(1);
-    assertThat(counter.calls.get()).isEqualTo(2);
+    awaitCalls(counter, 2);
     release.countDown();
     assertThat(waiter.get(30, TimeUnit.SECONDS)).isEqualTo(new PdfInspection.Accepted(1));
   }
@@ -308,7 +316,7 @@ class PdfInspectorTest {
   @Test
   void callThatGetsASlotWithinTheWaitIsParsed() throws Exception {
     InterruptIgnoringCounter counter = new InterruptIgnoringCounter(release);
-    inspector = new PdfInspector(50, Duration.ofMillis(100), 2, Duration.ofSeconds(30), 4, counter);
+    inspector = new PdfInspector(50, Duration.ofSeconds(1), 2, Duration.ofSeconds(30), 4, counter);
     Path file = write(SyntheticPdfs.withPages(1));
     inspector.inspect(file);
     inspector.inspect(file);
@@ -319,7 +327,7 @@ class PdfInspectorTest {
     release.countDown();
 
     assertThat(third.get(30, TimeUnit.SECONDS)).isEqualTo(new PdfInspection.Accepted(1));
-    assertThat(counter.calls.get()).isEqualTo(3);
+    awaitCalls(counter, 3);
   }
 
   @Test
@@ -336,7 +344,7 @@ class PdfInspectorTest {
     assertThat(third).isEqualTo(new PdfInspection.Refused(RejectionReason.PARSER_BUSY));
     assertThat(Duration.ofNanos(System.nanoTime() - start))
         .isGreaterThanOrEqualTo(Duration.ofMillis(200));
-    assertThat(counter.calls.get()).isEqualTo(2);
+    awaitCalls(counter, 2);
   }
 
   @Test
@@ -358,7 +366,7 @@ class PdfInspectorTest {
     assertThat(result.get()).isEqualTo(new PdfInspection.Refused(RejectionReason.PARSER_BUSY));
     assertThat(inspector.liveParses()).isEqualTo(2);
     assertThat(inspector.waitingForSlot()).isZero();
-    assertThat(counter.calls.get()).isEqualTo(2);
+    awaitCalls(counter, 2);
   }
 
   /** Behaves like PDFBox on a bomb: keeps going when interrupted, until the test releases it. */

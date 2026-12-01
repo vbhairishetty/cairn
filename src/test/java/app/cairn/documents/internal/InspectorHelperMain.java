@@ -8,8 +8,9 @@ import java.time.Duration;
  * environment variables, or one that is killed while its inspector child runs.
  *
  * <p>Arguments: mode ({@code count} or {@code hold}), data directory, file, child heap in bytes,
- * time limit in milliseconds. {@code count} prints the result line; {@code hold} prints {@code
- * child <pid>} once the child starts and then waits to be killed.
+ * time limit in milliseconds. {@code count} prints the result line, or {@code result
+ * InspectorFailedException} when the child ended unexplained; {@code hold} prints {@code child
+ * <pid>} once the child starts and then waits to be killed.
  */
 public final class InspectorHelperMain {
 
@@ -34,7 +35,13 @@ public final class InspectorHelperMain {
               }
             });
     long start = System.nanoTime();
-    PdfInspection result = counter.countInChild(file, 50);
+    String result;
+    try {
+      result = counter.countInChild(file, 50).toString();
+    } catch (InspectorFailedException e) {
+      // Reported as a result so the test can tell a leaked option from a missing line.
+      result = "InspectorFailedException";
+    }
     System.out.println(
         "result " + result + " ms=" + Duration.ofNanos(System.nanoTime() - start).toMillis());
     System.out.flush();
