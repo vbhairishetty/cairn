@@ -22,10 +22,10 @@ rewritten except to correct a factual error.
 
 | Measure | Count |
 | --- | --- |
-| Tasks merged | 12 |
-| Review rounds (total) | 40 |
-| Reviewer findings (High / Medium / Low) | 2 / 31 / 105 |
-| Security findings (High / Medium / Low) | 0 / 10 / 49 |
+| Tasks merged | 14 |
+| Review rounds (total) | 44 |
+| Reviewer findings (High / Medium / Low) | 3 / 36 / 120 |
+| Security findings (High / Medium / Low) | 0 / 12 / 61 |
 | Agent outputs rejected by the orchestrator | 1 |
 | CI failures after local gates passed | 4 |
 
@@ -438,3 +438,42 @@ rewritten except to correct a factual error.
   2 stuck calls, 30 s stop wait.
 - Interview note: "Every fix to the worker changed its failure modes, so each round had to be
   proven with a probe of the real scheduler, not just a unit test."
+
+### T-015: Add JSON logs with scrubbing and the log-privacy test (2026-11-30)
+- Pull request: https://github.com/vbhairishetty/cairn/pull/19
+- Implementer: sde1-implementer (Sonnet), in its own git worktree while T-012 ran in the main
+  checkout; rounds: 2
+- Most important finding (reviewer R1, High; security S1, Medium; found separately): the
+  scrubber only ran on String values, so a `Money` logged as a key-value pair, the style the
+  rules require, was written unscrubbed. Fixed and tested through the real encoder.
+- Reviewer findings: 1 High, 4 Medium, 8 Low. R2: the log scan covered only its own class; it
+  now scans the whole test run in both Surefire and Failsafe, proven with throwaway leaks.
+  R3: only one of three silenced Spring resolvers was needed. R4 and R5 became director
+  decisions: `java-coding.md` now requires quoting free text in logs, and `architecture.md`
+  allows the `LogContext` helper in `common`.
+- Security findings: 1 Medium, 5 Low (file appenders unscrubbed, dollar-sign lookalikes, the
+  startup line printing the OS user and folder, extension autodetection scope).
+- The whole-run scan found a real leak on its first run: Testcontainers wrote the Docker socket
+  path under the home directory. Those two loggers are now quiet in tests.
+- Rejected: nothing. CI: green on the first run.
+- Interview note: "The privacy test only became trustworthy once it watched every test's
+  output, and the first thing it caught was a log line nobody had looked at."
+
+### T-016: Replace the README and remove the Ollama exception from v0.1.0 (2026-11-30)
+- Pull request: https://github.com/vbhairishetty/cairn/pull/20
+- Implementer: the orchestrator (docs only), in a separate worktree; rounds: 2
+- The director supplied the new README. Before any edit the orchestrator checked every claim
+  against the design and the merged code, the two cited statistics against their pages, every
+  link, and rendered the Mermaid diagram locally with mermaid 11.4.1 (no README text sent out).
+  Five claims were not true today; the director chose the fixes.
+- Reviewer findings: 1 Medium (the stack said JUnit 5; the build resolves JUnit 6), 7 Low.
+- Security findings: 1 Medium, 7 Low. S1: the "no network connections" promise had no rule
+  stopping a future dashboard from loading CDN scripts; it is now a rule plus TM-19 (planned).
+  Others: calendar sync, build-time downloads, delete-all scope and backups, the cut Ask Cairn
+  threat still marked planned, and a primary legal source (Pub. L. 119-21, section 71301,
+  verified from the public-law PDF) for the F-1 subsidy claim.
+- Orchestrator error: the README run-step sentence approved for T-012 assumed a step the README
+  did not have; the director chose to wait for real run steps.
+- Rejected: nothing. CI: green on the first run.
+- Interview note: "A privacy promise is only as good as the rule that enforces it, so every
+  sentence in the README had to point at something in the design or the code."

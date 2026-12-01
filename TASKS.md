@@ -20,11 +20,11 @@ cards (DRAFT to READY) in `/plan-day`.
 | T-009 | Remove jqwik, ban it in the build, reword rule 5 | sde1-implementer | DONE (PR #4) | T-001 |
 | T-010 | Retry the Maven wrapper download in CI | sde1-implementer | DONE (PR #11, #12) | T-004 |
 | T-011 | Reuse a verified Maven distribution in CI | sde1-implementer | DONE (PR #15) | T-010 |
-| T-012 | Upload endpoint with limits, generated storage and SHA-256 dedupe | sde2-implementer | IN_PROGRESS | T-003, T-005, T-013 |
+| T-012 | Upload endpoint with limits, generated storage and SHA-256 dedupe | sde2-implementer | IN_REVIEW | T-003, T-005, T-013 |
 | T-013 | Job queue and worker with `SKIP LOCKED`, leases and retries | sde2-implementer | DONE (PR #18) | T-003 |
 | T-014 | Local-network defenses: bind address, Host check, CSRF and security headers | sde1-implementer | READY | T-012 |
-| T-015 | JSON logs with scrubbing and `LogPrivacyTest` | sde1-implementer | IN_REVIEW | - |
-| T-016 | Replace the README and remove the Ollama exception from v0.1.0 | orchestrator | IN_REVIEW | - |
+| T-015 | JSON logs with scrubbing and `LogPrivacyTest` | sde1-implementer | DONE (PR #19) | - |
+| T-016 | Replace the README and remove the Ollama exception from v0.1.0 | orchestrator | DONE (PR #20) | - |
 
 ## Day 2 onward
 
@@ -166,6 +166,19 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
   tested, not only checked by hand (T-012 review R4).
 - Docker card (T-012 security note): size the container memory as the app heap plus about
   300 MB RSS per live inspector child (2 by default), or the kernel kills the whole container.
+- Flaky test fix card (T-012 review R3, testing.md): `JobWorkerPauseIT.awaitIdleReturnsTrueAtOnceWhenNothingRuns`
+  (T-013) fails about 2.6% of runs because the worker is still polling; pause the worker and
+  wait before asserting `awaitIdle(Duration.ZERO)`. If it fails in CI first, quarantine it with
+  `@Disabled("flaky: T-017")` after the director agrees.
+- Next card touching the PDF inspector (T-012 round 5 reviews, Low): bound
+  `cairn.documents.parse-timeout` (for example 10 minutes) and make the child's deadline
+  arithmetic saturating, so a huge setting cannot disable the watchdog (security S1); widen the
+  helper-JVM test margins if CI runners are slow (`childOutlivingAKilledParent...` should assert
+  under about 6 s, `jvmOptionsInTheParentEnvironment...` about 8 s) (review R1, R2); a
+  `loader.properties` next to the executable jar is still unprobed.
+- Rule wording suggestion for the director (T-012 security S2, Low): the inspector rule in
+  `security.md` could also name "the running JVM's classpath and validated configuration
+  values" among the allowed command parts.
 - Rules loader card (T-007 security review, proposed TM-09a): parse rules YAML safely into typed
   records (SafeConstructor or Jackson YAML, no tags, no aliases, code-point limit, unknown
   fields rejected); amounts must be quoted strings parsed to `BigDecimal`; dates as `LocalDate`;
