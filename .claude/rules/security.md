@@ -30,9 +30,12 @@ inserted into SQL, HTML, shell commands or prompts without the controls below.
 - SQL: parameterized queries only (Spring Data, `JdbcClient` with parameters). No string
   concatenation into SQL, including `ORDER BY` columns; map allowed sort keys explicitly.
 - HTML: Thymeleaf `th:text` (escaped). `th:utext` is forbidden.
-- Shell: the application never runs a shell or a shell command. It may start its own Java
-  process with fixed arguments (no user input in the command line), as the isolated PDF
-  inspector does (director, 2026-11-30).
+- Shell: the application never runs a shell or a shell command. The only process it starts is
+  its own Java inspector: the `java` binary under `java.home`, a fixed main class, fixed JVM
+  options, and generated paths only (nothing a client sent). The environment is empty except
+  for a fixed locale, stdin is closed, stderr is discarded, stdout is read up to a fixed size,
+  parsed against an allowlist and never logged, and the process is killed at its time limit
+  (director, 2026-11-30).
 - Prompts: document text goes into a clearly delimited data section of the prompt with an
   instruction that it is data. Answers are checked after generation (see `ai-features.md`).
 

@@ -157,6 +157,15 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
 - Docs follow-up (T-016 reviews, Low): the build resolves JUnit 6, but `CLAUDE.md` and the
   design (lines ~199, 398, 401, 481, 483, 486) and `testing.md` still say JUnit 5. The README's
   data-folder sentence waits for the card that adds run steps.
+- Extract cards (director, 2026-12-01): text extraction opens PDFs with PDFBox again, so it
+  must run in the same isolated child JVM as the upload check (`IsolatedPageCounter` pattern,
+  TM-01), never in the app's own heap; JBIG2 and JPX images must not be rendered, or must be
+  budgeted (T-012 security notes).
+- End-to-end test card (director, 2026-12-01): start the packaged jar and run the inspector
+  child through `PropertiesLauncher` on one synthetic PDF, so the executable-jar launch path is
+  tested, not only checked by hand (T-012 review R4).
+- Docker card (T-012 security note): size the container memory as the app heap plus about
+  300 MB RSS per live inspector child (2 by default), or the kernel kills the whole container.
 - Rules loader card (T-007 security review, proposed TM-09a): parse rules YAML safely into typed
   records (SafeConstructor or Jackson YAML, no tags, no aliases, code-point limit, unknown
   fields rejected); amounts must be quoted strings parsed to `BigDecimal`; dates as `LocalDate`;
