@@ -15,7 +15,8 @@ import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
 /**
  * Entry point of the inspector process: opens one PDF with PDFBox and prints one fixed line, so a
  * hostile file can exhaust only this process's heap and CPU, never the application's. Started by
- * {@link IsolatedPageCounter} with fixed arguments: the generated file path and the page limit.
+ * {@link IsolatedPageCounter} with fixed arguments: the generated file path, the page limit and the
+ * time limit.
  *
  * <p>Output is exactly one of {@code accepted <pages>}, {@code too_many_pages}, {@code
  * encrypted_pdf} or {@code not_a_pdf}. Anything PDFBox or a logger would print is dropped, since it
@@ -24,10 +25,17 @@ import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
  */
 public final class PdfInspectorMain {
 
+  /** Exit status when the process halts itself at its deadline. */
+  static final int DEADLINE_EXIT = 4;
+
+  // How long after the parent's time limit the child halts itself if the parent is gone.
+  private static final long GRACE_MILLIS = 2_000;
+
   private PdfInspectorMain() {}
 
-  /** Arguments: the file to open and the most pages it may have. */
+  /** Arguments: the file to open, the most pages it may have, and the time limit in ms. */
   public static void main(String[] args) {
+    startDeadline(Long.parseLong(args[2]) + GRACE_MILLIS);
     PrintStream result = System.out;
     PrintStream nowhere =
         new PrintStream(OutputStream.nullOutputStream(), true, StandardCharsets.UTF_8);
@@ -35,6 +43,24 @@ public final class PdfInspectorMain {
     System.setErr(nowhere);
     result.println(inspect(Path.of(args[0]), Integer.parseInt(args[1])));
     result.flush();
+  }
+
+  // The parent kills this process at its time limit; if the parent crashed or was killed first,
+  // nothing would, so the process halts itself a little later.
+  private static void startDeadline(long millis) {
+    Thread deadline =
+        new Thread(
+            () -> {
+              try {
+                Thread.sleep(millis);
+              } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+              }
+              Runtime.getRuntime().halt(DEADLINE_EXIT);
+            },
+            "inspector-deadline");
+    deadline.setDaemon(true);
+    deadline.start();
   }
 
   /** Opens the file and returns the result line. Package-private so tests can run it in-process. */

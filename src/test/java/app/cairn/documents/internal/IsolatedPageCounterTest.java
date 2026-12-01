@@ -6,12 +6,18 @@ import static org.awaitility.Awaitility.await;
 
 import app.cairn.documents.RejectionReason;
 import app.cairn.documents.SyntheticPdfs;
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
@@ -25,6 +31,7 @@ class IsolatedPageCounterTest {
 
   private static final long HEAP = 256L * 1024 * 1024;
   private static final long NO_DECODE_BUDGET = Long.MAX_VALUE;
+  private static final Duration LIMIT = Duration.ofSeconds(30);
 
   @TempDir Path dir;
 
@@ -56,7 +63,100 @@ class IsolatedPageCounterTest {
             System.getProperty("java.class.path"),
             PdfInspectorMain.class.getName(),
             file.toAbsolutePath().normalize().toString(),
-            "50");
+            "50",
+            "30000");
+  }
+
+  @Test
+  void processEnvironmentHoldsOnlyTheFixedLocaleAndStderrIsDiscarded() throws IOException {
+    Path file = temp(SyntheticPdfs.withPages(1));
+
+    ProcessBuilder builder = counter(NO_DECODE_BUDGET).processBuilder(file, 50);
+
+    assertThat(builder.environment()).containsExactly(Map.entry("LANG", "C.UTF-8"));
+    assertThat(builder.command()).isEqualTo(counter(NO_DECODE_BUDGET).command(file, 50));
+    assertThat(builder.redirectError()).isEqualTo(ProcessBuilder.Redirect.DISCARD);
+    assertThat(builder.redirectInput()).isEqualTo(ProcessBuilder.Redirect.PIPE);
+  }
+
+  /**
+   * The application's own environment may carry JVM options; the child must not inherit them. With
+   * {@code -Xmx2g} leaked the bomb takes about 11 seconds to exhaust the child; with the configured
+   * 256 MB it takes under 2.
+   */
+  @Test
+  void jvmOptionsInTheParentEnvironmentDoNotReachTheChild() throws Exception {
+    Path file = temp(SyntheticPdfs.largeObjectStreamBomb());
+    ProcessBuilder helper = helper("count", file, HEAP, LIMIT);
+    helper.environment().put("_JAVA_OPTIONS", "-Xmx2g");
+    helper.environment().put("JAVA_TOOL_OPTIONS", "-Xmx2g");
+    helper.environment().put("JDK_JAVA_OPTIONS", "-Xmx2g");
+
+    List<String> lines = run(helper, Duration.ofSeconds(60));
+
+    assertThat(lines)
+        .anySatisfy(
+            line -> assertThat(line).startsWith("result Refused[reason=DECOMPRESSION_LIMIT]"));
+    assertThat(elapsedMillis(lines)).isLessThan(6_000);
+  }
+
+  @Test
+  void childOutlivingAKilledParentHaltsItselfShortlyAfterItsTimeLimit() throws Exception {
+    // A 2 GB child heap makes the bomb about 11 seconds of work; the deadline is 1 second.
+    Path file = temp(SyntheticPdfs.largeObjectStreamBomb());
+    Process helper =
+        helper("hold", file, 2048L * 1024 * 1024, Duration.ofSeconds(1))
+            .redirectError(ProcessBuilder.Redirect.DISCARD)
+            .start();
+    long childPid;
+    try (BufferedReader out =
+        new BufferedReader(
+            new InputStreamReader(helper.getInputStream(), StandardCharsets.UTF_8))) {
+      childPid = Long.parseLong(out.readLine().substring("child ".length()));
+      long start = System.nanoTime();
+
+      helper.destroyForcibly().waitFor();
+
+      ProcessHandle child = ProcessHandle.of(childPid).orElse(null);
+      await().atMost(Duration.ofSeconds(9)).until(() -> child == null || !child.isAlive());
+      assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(9));
+    }
+  }
+
+  @Test
+  void childThatCannotStartIsAnUnexplainedFailureNotARefusal() throws IOException {
+    Path missingJavaHome = dir.resolve("no-such-java-home");
+    IsolatedPageCounter counter =
+        new IsolatedPageCounter(dir, HEAP, NO_DECODE_BUDGET, LIMIT, handle -> {}, missingJavaHome);
+    Path file = temp(SyntheticPdfs.withPages(1));
+
+    assertThatThrownBy(() -> counter.countInChild(file, 50))
+        .isInstanceOf(InspectorFailedException.class)
+        .hasNoCause();
+  }
+
+  @Test
+  void dataDirectoryWithANonAsciiNameStillWorks() throws Exception {
+    Path accented = Files.createDirectory(dir.resolve("donn\u00e9es-caf\u00e9"));
+    IsolatedPageCounter counter =
+        new IsolatedPageCounter(accented, HEAP, NO_DECODE_BUDGET, LIMIT, handle -> {});
+    Path file =
+        Files.write(
+            accented.resolve("upload-" + UUID.randomUUID() + ".part"), SyntheticPdfs.withPages(2));
+
+    assertThat(counter.countInChild(file, 50)).isEqualTo(new PdfInspection.Accepted(2));
+  }
+
+  @Test
+  void childHaltedByItsOwnDeadlineIsAParseTimeout() {
+    assertThat(IsolatedPageCounter.parse(IsolatedPageCounter.DEADLINE_EXIT, "", 50))
+        .isEqualTo(new PdfInspection.Refused(RejectionReason.PARSE_TIMEOUT));
+  }
+
+  @Test
+  void resultLineWithACarriageReturnIsParsed() {
+    assertThat(IsolatedPageCounter.parse(0, "accepted 3\r\n", 50))
+        .isEqualTo(new PdfInspection.Accepted(3));
   }
 
   @Test
@@ -126,7 +226,8 @@ class IsolatedPageCounterTest {
   @Test
   void childStillParsingAtTheTimeLimitIsKilledAndLeavesNoProcess() throws Exception {
     AtomicReference<ProcessHandle> child = new AtomicReference<>();
-    IsolatedPageCounter counter = new IsolatedPageCounter(dir, HEAP, NO_DECODE_BUDGET, child::set);
+    IsolatedPageCounter counter =
+        new IsolatedPageCounter(dir, HEAP, NO_DECODE_BUDGET, LIMIT, child::set);
     inspector = new PdfInspector(50, Duration.ofMillis(50), 2, Duration.ZERO, 4, counter);
 
     PdfInspection result = inspector.inspect(temp(SyntheticPdfs.slowToOpen()));
@@ -142,7 +243,8 @@ class IsolatedPageCounterTest {
   @Test
   void decodeBudgetRefusesBeforeAnyChildStarts() throws Exception {
     AtomicReference<ProcessHandle> child = new AtomicReference<>();
-    IsolatedPageCounter counter = new IsolatedPageCounter(dir, HEAP, 1024 * 1024, child::set);
+    IsolatedPageCounter counter =
+        new IsolatedPageCounter(dir, HEAP, 1024 * 1024, LIMIT, child::set);
 
     PdfInspection result =
         counter.count(temp(SyntheticPdfs.objectStreamFlateBomb(2 * 1024 * 1024)), 50);
@@ -186,7 +288,38 @@ class IsolatedPageCounterTest {
   }
 
   private IsolatedPageCounter counter(long maxDecodedBytes) {
-    return new IsolatedPageCounter(dir, HEAP, maxDecodedBytes, handle -> {});
+    return new IsolatedPageCounter(dir, HEAP, maxDecodedBytes, LIMIT, handle -> {});
+  }
+
+  /** A parent JVM running {@link InspectorHelperMain}, with this test JVM's own classpath. */
+  private ProcessBuilder helper(String mode, Path file, long childHeap, Duration timeout) {
+    return new ProcessBuilder(
+        Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+        "-cp",
+        System.getProperty("java.class.path"),
+        InspectorHelperMain.class.getName(),
+        mode,
+        dir.toString(),
+        file.toString(),
+        Long.toString(childHeap),
+        Long.toString(timeout.toMillis()));
+  }
+
+  private static List<String> run(ProcessBuilder builder, Duration limit) throws Exception {
+    Process process = builder.redirectError(ProcessBuilder.Redirect.DISCARD).start();
+    process.getOutputStream().close();
+    if (!process.waitFor(limit.toSeconds(), TimeUnit.SECONDS)) {
+      process.destroyForcibly().waitFor();
+      throw new AssertionError("helper JVM did not finish");
+    }
+    try (InputStream out = process.getInputStream()) {
+      return new String(out.readAllBytes(), StandardCharsets.UTF_8).lines().toList();
+    }
+  }
+
+  private static long elapsedMillis(List<String> lines) {
+    String result = lines.stream().filter(l -> l.startsWith("result ")).findFirst().orElseThrow();
+    return Long.parseLong(result.substring(result.lastIndexOf("ms=") + 3));
   }
 
   private Path temp(byte[] bytes) throws IOException {

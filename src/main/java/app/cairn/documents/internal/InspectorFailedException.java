@@ -10,4 +10,9 @@ final class InspectorFailedException extends DocumentException {
   InspectorFailedException(int exitCode) {
     super("pdf inspector failed exitCode=" + exitCode);
   }
+
+  /** The process could not be started at all. */
+  InspectorFailedException() {
+    super("pdf inspector could not start");
+  }
 }
