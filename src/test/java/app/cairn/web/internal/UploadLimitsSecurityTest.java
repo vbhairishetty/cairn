@@ -23,7 +23,6 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.util.Arrays;
-import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -44,12 +43,9 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
-import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RestController;
 
 /**
  * TM-01: hostile uploads are refused by the running server (real Tomcat, real multipart limits) and
@@ -60,11 +56,7 @@ import org.springframework.web.bind.annotation.RestController;
     classes = CairnApplication.class,
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = "cairn.jobs.worker-enabled=false")
-@Import({
-  TestcontainersConfiguration.class,
-  UploadTestDataConfiguration.class,
-  UploadLimitsSecurityTest.CsrfProbe.class
-})
+@Import({TestcontainersConfiguration.class, UploadTestDataConfiguration.class})
 @ExtendWith(OutputCaptureExtension.class)
 class UploadLimitsSecurityTest {
 
@@ -99,18 +91,20 @@ class UploadLimitsSecurityTest {
   }
 
   @Test
-  void bodyOverTenMegabytesWithoutAnyTokenIs413ProblemDetail() throws Exception {
+  void bodyOverTenMegabytesWithoutAnyTokenIs403BecauseTheTokenIsCheckedBeforeTheBody()
+      throws Exception {
     HttpResponse<String> response = send(port, Csrf.NONE, multipart(oversized()));
 
-    assertProblem(response, 413, "file_too_large");
+    assertProblem(response, 403, "csrf_failed");
     assertNothingKept(data);
   }
 
   @Test
-  void bodyOverTenMegabytesWithTheTokenAsAFormFieldIs413ProblemDetail() throws Exception {
+  void bodyOverTenMegabytesWithTheTokenAsAFormFieldIs403BecauseOnlyTheHeaderCounts()
+      throws Exception {
     HttpResponse<String> response = send(port, Csrf.FORM_FIELD, multipart(oversized()));
 
-    assertProblem(response, 413, "file_too_large");
+    assertProblem(response, 403, "csrf_failed");
     assertNothingKept(data);
   }
 
@@ -373,13 +367,13 @@ class UploadLimitsSecurityTest {
     if (csrf != Csrf.NONE) {
       HttpResponse<String> probe =
           HTTP.send(
-              HttpRequest.newBuilder(uri(serverPort, "/test/csrf")).GET().build(),
+              HttpRequest.newBuilder(uri(serverPort, "/api/v1/csrf")).GET().build(),
               HttpResponse.BodyHandlers.ofString());
       String token = JsonPath.read(probe.body(), "$.token");
       request.header(
           "Cookie", probe.headers().firstValue("Set-Cookie").orElseThrow().split(";", 2)[0]);
       if (csrf == Csrf.HEADER) {
-        request.header("X-CSRF-TOKEN", token);
+        request.header("X-XSRF-TOKEN", token);
       } else {
         payload = withTokenField(token, body);
       }
@@ -423,15 +417,5 @@ class UploadLimitsSecurityTest {
 
   private static URI uri(int serverPort, String path) {
     return URI.create("http://127.0.0.1:" + serverPort + path);
-  }
-
-  /** Hands out a CSRF token and session cookie, which T-014 will expose for real clients. */
-  @RestController
-  static class CsrfProbe {
-
-    @GetMapping("/test/csrf")
-    Map<String, String> token(CsrfToken token) {
-      return Map.of("token", token.getToken());
-    }
   }
 }

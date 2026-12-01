@@ -72,7 +72,13 @@ class UploadApiTest {
   @BeforeEach
   void setUp() {
     data.reset();
-    mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+    // A browser always sends Host; MockMvc does not, and the Host check refuses a request without
+    // it.
+    mvc =
+        MockMvcBuilders.webAppContextSetup(context)
+            .defaultRequest(get("/").header(HttpHeaders.HOST, "localhost"))
+            .apply(springSecurity())
+            .build();
   }
 
   @Test
@@ -262,7 +268,7 @@ class UploadApiTest {
   @MethodSource("badRequests")
   void malformedRequestReturns400ProblemDetail(MockMultipartHttpServletRequestBuilder request)
       throws Exception {
-    mvc.perform(request.with(csrf()))
+    mvc.perform(request.with(csrf().asHeader()))
         .andExpect(status().isBadRequest())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
         .andExpect(jsonPath("$.code").value("invalid_request"));
@@ -345,7 +351,7 @@ class UploadApiTest {
     MockMultipartHttpServletRequestBuilder request =
         multipart("/api/v1/documents")
             .file(new MockMultipartFile("file", CLIENT_FILE_NAME, contentType, bytes));
-    request.param("kind", kind).with(csrf());
+    request.param("kind", kind).with(csrf().asHeader());
     return request;
   }
 

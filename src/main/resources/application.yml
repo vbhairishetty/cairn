@@ -33,7 +33,8 @@ spring:
       - classpath:db/migration/jobs
 
 server:
-  # Local only by default (security rules); T-014 adds the startup check and tests.
+  # Local only by default (security rules). BindAddressCheck warns at startup when this is not a
+  # loopback address.
   address: 127.0.0.1
 
 cairn:
@@ -58,10 +59,6 @@ cairn:
 
 logging:
   level:
-    # This resolver logs a WARN that echoes the client's path value (T-013 security S3). The
-    # response body is unchanged. Lower this once T-014's MethodArgumentTypeMismatchException
-    # handler takes over that case.
-    org.springframework.web.servlet.mvc.support.DefaultHandlerExceptionResolver: ERROR
     # Parser warnings can quote bytes from the document (TM-08).
     org.apache.pdfbox: OFF
     org.apache.fontbox: OFF

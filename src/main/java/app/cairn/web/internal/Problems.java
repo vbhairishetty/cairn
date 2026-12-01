@@ -1,6 +1,7 @@
 package app.cairn.web.internal;
 
 import app.cairn.documents.UploadLimits;
+import java.net.URI;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
@@ -14,6 +15,7 @@ final class Problems {
   static final String INTERNAL_ERROR = "internal_error";
   static final String FILE_TOO_LARGE = "file_too_large";
 
+  private static final URI NO_INSTANCE = URI.create("about:blank");
   private static final long MEGABYTE = 1024L * 1024;
 
   private Problems() {}
@@ -21,7 +23,16 @@ final class Problems {
   static ProblemDetail problem(HttpStatus status, String code, String detail) {
     ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
     problem.setProperty(CODE, code);
+    withoutRequestPath(problem);
     return problem;
+  }
+
+  /**
+   * Spring fills an empty {@code instance} with the request path, which can hold what the client
+   * typed. A fixed value stops that, so no problem detail echoes the path.
+   */
+  static void withoutRequestPath(ProblemDetail problem) {
+    problem.setInstance(NO_INSTANCE);
   }
 
   static ResponseEntity<ProblemDetail> response(HttpStatus status, String code, String detail) {

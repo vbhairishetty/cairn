@@ -184,9 +184,10 @@ class JsonLogFormatTest {
   }
 
   @Test
-  void onlyTheTypeMismatchResolverIsSilenced() {
+  void noFrameworkExceptionResolverIsSilenced() {
+    // T-014 handles a type mismatch itself, so the T-015 override for it is gone.
     String prefix = "logging.level.org.springframework.web.servlet.mvc.";
-    assertThat(yamlProperty(prefix + "support.DefaultHandlerExceptionResolver")).isEqualTo("ERROR");
+    assertThat(yamlProperty(prefix + "support.DefaultHandlerExceptionResolver")).isNull();
     assertThat(yamlProperty(prefix + "annotation.ResponseStatusExceptionResolver")).isNull();
     assertThat(yamlProperty(prefix + "method.annotation.ExceptionHandlerExceptionResolver"))
         .isNull();
