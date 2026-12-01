@@ -291,7 +291,8 @@ class PdfInspectorTest {
         .hasMessageContaining("OutOfMemoryError")
         .hasMessageNotContaining("synthetic heap exhaustion")
         .hasNoCause();
-    assertThat(inspector.liveParses()).isZero();
+    // The parse thread releases its slot in a finally block, just after the caller has the error.
+    await().atMost(Duration.ofSeconds(5)).until(() -> inspector.liveParses() == 0);
   }
 
   @Test

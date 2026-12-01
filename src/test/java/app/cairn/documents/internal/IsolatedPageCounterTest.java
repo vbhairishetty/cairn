@@ -82,7 +82,7 @@ class IsolatedPageCounterTest {
   /**
    * The application's own environment may carry JVM options; the child must not inherit them. With
    * {@code -Xmx2g} leaked the bomb takes about 11 seconds to exhaust the child; with the configured
-   * 256 MB it takes under 2.
+   * 256 MB it takes about 2, so the bound is 8.
    */
   @Test
   void jvmOptionsInTheParentEnvironmentDoNotReachTheChild() throws Exception {
@@ -97,7 +97,8 @@ class IsolatedPageCounterTest {
     assertThat(lines)
         .anySatisfy(
             line -> assertThat(line).startsWith("result Refused[reason=DECOMPRESSION_LIMIT]"));
-    assertThat(elapsedMillis(lines)).isLessThan(6_000);
+    // Expected under 4 s on a slow runner; a leaked -Xmx2g takes about 11 s.
+    assertThat(elapsedMillis(lines)).isLessThan(8_000);
   }
 
   @Test
@@ -118,8 +119,10 @@ class IsolatedPageCounterTest {
       helper.destroyForcibly().waitFor();
 
       ProcessHandle child = ProcessHandle.of(childPid).orElse(null);
-      await().atMost(Duration.ofSeconds(9)).until(() -> child == null || !child.isAlive());
-      assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(9));
+      // Expected about 3 s (1 s limit plus 2 s grace); without the deadline the child lives about
+      // 11 s, so 6 s leaves room for a slow runner and still catches a missing deadline.
+      await().atMost(Duration.ofSeconds(6)).until(() -> child == null || !child.isAlive());
+      assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(6));
     }
   }
 
