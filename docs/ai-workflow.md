@@ -22,10 +22,10 @@ rewritten except to correct a factual error.
 
 | Measure | Count |
 | --- | --- |
-| Tasks merged | 11 |
-| Review rounds (total) | 37 |
-| Reviewer findings (High / Medium / Low) | 1 / 29 / 98 |
-| Security findings (High / Medium / Low) | 0 / 7 / 45 |
+| Tasks merged | 14 |
+| Review rounds (total) | 44 |
+| Reviewer findings (High / Medium / Low) | 3 / 36 / 120 |
+| Security findings (High / Medium / Low) | 0 / 12 / 61 |
 | Agent outputs rejected by the orchestrator | 1 |
 | CI failures after local gates passed | 4 |
 
@@ -409,3 +409,71 @@ rewritten except to correct a factual error.
 - Interview note: "The golden file is the answer key the parser will be graded against, so
   every value carries the exact PDF text it came from, and anything the grammar could not read
   stayed unparsed instead of being guessed."
+
+### T-013: Add the job queue and worker with SKIP LOCKED, leases and retries (2026-11-30)
+- Pull request: https://github.com/vbhairishetty/cairn/pull/18
+- Implementer: sde2-implementer (Opus); rounds: 3 (the round limit, reached with a clean pass)
+- Most important finding (reviewer R1, High; security S1, Medium; both reproduced it): the
+  worker caught only `RuntimeException`, so a `StackOverflowError` from a crafted PDF silently
+  cancelled the scheduler, left the claimed job `running` forever and stopped all extraction
+  until a restart. Fixed by containing every `Throwable` at the handler and poll boundaries.
+- Orchestrator decision that caused new findings: in round 2 the orchestrator added a
+  per-call time limit (security S2). Cancelling with an interrupt left threads that ignore
+  interrupts running, so a hostile document could pile up threads without bound (S4, R7) and
+  `awaitIdle` reported idle while they still ran, which a later delete-all would trust (S5).
+  Round 3 counts live calls, pauses the worker at 2 stuck calls, fails a timed-out call with
+  non-retryable `parse_timeout`, and makes `awaitIdle` wait for live calls.
+- Reviewer findings: 1 High, 2 Medium, 7 Low. R2: nothing pinned `SKIP LOCKED` (plain
+  `FOR UPDATE` passed the race test); a held-lock test now does. R6: stopping the app cost every
+  queued job an attempt without running it; the running job is now released with its attempt
+  refunded. Lows include the `JobHandler` names (director aligned the design and ADR 0003 to the
+  code), the `Clock` bean location, enqueue's vanished-row case, and notes for later cards.
+- Security findings: 3 Medium, 4 Low (framework error pages echoing input, the overlap wording,
+  restart-only recovery for stuck calls). New TM-18, tested.
+- Rejected: nothing wholesale. The implementer's round-1 claim that `JobClaimIT` failed without
+  `SKIP LOCKED` held only with the whole lock clause removed; the reviewer caught it and the
+  implementer corrected the report.
+- CI: green on the first run.
+- Defaults chosen by the orchestrator (all configurable): 1 s poll, 5-minute handler limit,
+  2 stuck calls, 30 s stop wait.
+- Interview note: "Every fix to the worker changed its failure modes, so each round had to be
+  proven with a probe of the real scheduler, not just a unit test."
+
+### T-015: Add JSON logs with scrubbing and the log-privacy test (2026-11-30)
+- Pull request: https://github.com/vbhairishetty/cairn/pull/19
+- Implementer: sde1-implementer (Sonnet), in its own git worktree while T-012 ran in the main
+  checkout; rounds: 2
+- Most important finding (reviewer R1, High; security S1, Medium; found separately): the
+  scrubber only ran on String values, so a `Money` logged as a key-value pair, the style the
+  rules require, was written unscrubbed. Fixed and tested through the real encoder.
+- Reviewer findings: 1 High, 4 Medium, 8 Low. R2: the log scan covered only its own class; it
+  now scans the whole test run in both Surefire and Failsafe, proven with throwaway leaks.
+  R3: only one of three silenced Spring resolvers was needed. R4 and R5 became director
+  decisions: `java-coding.md` now requires quoting free text in logs, and `architecture.md`
+  allows the `LogContext` helper in `common`.
+- Security findings: 1 Medium, 5 Low (file appenders unscrubbed, dollar-sign lookalikes, the
+  startup line printing the OS user and folder, extension autodetection scope).
+- The whole-run scan found a real leak on its first run: Testcontainers wrote the Docker socket
+  path under the home directory. Those two loggers are now quiet in tests.
+- Rejected: nothing. CI: green on the first run.
+- Interview note: "The privacy test only became trustworthy once it watched every test's
+  output, and the first thing it caught was a log line nobody had looked at."
+
+### T-016: Replace the README and remove the Ollama exception from v0.1.0 (2026-11-30)
+- Pull request: https://github.com/vbhairishetty/cairn/pull/20
+- Implementer: the orchestrator (docs only), in a separate worktree; rounds: 2
+- The director supplied the new README. Before any edit the orchestrator checked every claim
+  against the design and the merged code, the two cited statistics against their pages, every
+  link, and rendered the Mermaid diagram locally with mermaid 11.4.1 (no README text sent out).
+  Five claims were not true today; the director chose the fixes.
+- Reviewer findings: 1 Medium (the stack said JUnit 5; the build resolves JUnit 6), 7 Low.
+- Security findings: 1 Medium, 7 Low. S1: the "no network connections" promise had no rule
+  stopping a future dashboard from loading CDN scripts; it is now a rule plus TM-19 (planned).
+  Others: calendar sync, build-time downloads, delete-all scope and backups, the cut Ask Cairn
+  threat still marked planned, and a primary legal source (Pub. L. 119-21, section 71301,
+  verified from the public-law PDF) for the F-1 subsidy claim.
+- Orchestrator error: the README run-step sentence approved for T-012 assumed a step the README
+  did not have; the director chose to wait for real run steps.
+- Rejected: nothing. CI: green on the first run.
+- Interview note: "A privacy promise is only as good as the rule that enforces it, so every
+  sentence in the README had to point at something in the design or the code."

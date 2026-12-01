@@ -4,3 +4,9 @@ logging:
     # These two log the Docker socket path, which can sit under the user's home directory (TM-08).
     org.testcontainers.dockerclient.DockerClientProviderStrategy: WARN
     org.testcontainers.DockerClientFactory: WARN
+# Test default so every Spring test context starts. It is a folder under target that holds
+# nothing but a placeholder; tests that store files register their own empty data directory
+# (DocumentsTestConfiguration).
+cairn:
+  documents:
+    data-dir: target/test-classes/test-data

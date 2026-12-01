@@ -1,7 +1,7 @@
 ---
 id: T-015
 title: Add JSON logs with scrubbing and the log-privacy test
-status: IN_REVIEW
+status: DONE
 complexity: medium
 risk: medium
 agent: sde1-implementer

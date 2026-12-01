@@ -123,7 +123,7 @@ build. The full design is in [docs/designs/cairn.md](docs/designs/cairn.md).
 | Reference SBC fixture and plan schema | Done |
 | CMS coverage-example claim data | Done |
 | Background job queue and worker | Done |
-| PDF upload with limits and dedupe | In progress |
+| PDF upload with limits and dedupe | Done |
 | Extraction, normalization and validation | Next |
 | Cost engine and plan comparison | Planned |
 | Free-benefits checklist and reminders | Planned |
@@ -161,11 +161,11 @@ code change, and a person reviews and merges every pull request. Read more:
 
 ## Tech stack
 
-**In use today:** Java 21, Spring Boot 4.1 (web, JDBC), Spring Modulith, PostgreSQL 16
-with pgvector, Flyway, Maven, JUnit 6, Testcontainers, Spotless, Error Prone, JaCoCo, Docker
-Compose and GitHub Actions.
+**In use today:** Java 21, Spring Boot 4.1 (web, JDBC, security, validation), Spring Modulith,
+PostgreSQL 16 with pgvector, Flyway, Apache PDFBox 3, Maven, JUnit 6, Testcontainers,
+Spotless, Error Prone, JaCoCo, Docker Compose and GitHub Actions.
 
-**Planned:** Spring Security, Apache PDFBox 3 with Tabula-java, Thymeleaf with Chart.js,
+**Planned:** Tabula-java, Thymeleaf with Chart.js,
 picocli, iCal4j and springdoc-openapi, and after v0.1.0 a local Ollama model for Ask Cairn.
 
 ## Not advice

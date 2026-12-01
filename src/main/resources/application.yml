@@ -4,6 +4,19 @@ spring:
     log-startup-info: false
   application:
     name: cairn
+  autoconfigure:
+    # Single user, no login: no in-memory user and no generated password (design section 8).
+    exclude:
+      - org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+  servlet:
+    multipart:
+      # Tomcat stops reading a file part past this size and the request gets a 413.
+      max-file-size: ${cairn.documents.max-bytes}
+      # Room for the kind field and multipart headers on top of the file.
+      max-request-size: 11MB
+      # Parts are buffered in an owner-only folder the documents module creates in the data
+      # directory, not in the system temp folder.
+      location: ${cairn.documents.data-dir}/multipart
   datasource:
     url: ${CAIRN_DB_URL:jdbc:postgresql://127.0.0.1:5432/cairn}
     username: ${CAIRN_DB_USER:cairn}
@@ -23,12 +36,35 @@ server:
   # Local only by default (security rules); T-014 adds the startup check and tests.
   address: 127.0.0.1
 
+cairn:
+  documents:
+    # Must exist and be writable, or the app does not start.
+    data-dir: ${CAIRN_DATA_DIR:./data}
+    max-bytes: 10MB
+    max-pages: 50
+    parse-timeout: 30s
+    # Parses still running past the time limit count until they return. At the cap an upload
+    # waits up to parse-slot-wait for one to return, then is refused as busy (0 refuses at once).
+    max-live-parses: 2
+    parse-slot-wait: 10s
+    # Beyond this many waiting uploads, an upload is refused as busy at once.
+    max-waiting-uploads: 4
+    # A fast first check before the inspector process starts: compressed streams may not expand
+    # past this.
+    max-decoded-bytes: 64MB
+    # Heap limit of the separate Java process that opens each PDF; a file that needs more is
+    # refused.
+    inspector-max-heap: 256MB
+
 logging:
   level:
     # This resolver logs a WARN that echoes the client's path value (T-013 security S3). The
     # response body is unchanged. Lower this once T-014's MethodArgumentTypeMismatchException
     # handler takes over that case.
     org.springframework.web.servlet.mvc.support.DefaultHandlerExceptionResolver: ERROR
+    # Parser warnings can quote bytes from the document (TM-08).
+    org.apache.pdfbox: OFF
+    org.apache.fontbox: OFF
   structured:
     format:
       console: logstash
