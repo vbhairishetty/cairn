@@ -43,7 +43,12 @@ class SecurityHeadersApiTest {
 
   @BeforeEach
   void setUp() {
-    mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+    mvc =
+        MockMvcBuilders.webAppContextSetup(context)
+            // The app registers the Host check as a servlet filter; MockMvc needs it added.
+            .addFilters(new HostHeaderFilter())
+            .apply(springSecurity())
+            .build();
   }
 
   static Stream<Arguments> responses() {

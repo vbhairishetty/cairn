@@ -184,6 +184,13 @@ class JsonLogFormatTest {
   }
 
   @Test
+  void tomcatDoesNotLogInvalidHostValuesAtInfo() {
+    // Tomcat logs the raw Host value of the first parse error at INFO (T-014).
+    assertThat(yamlProperty("logging.level.org.apache.coyote.http11.Http11Processor"))
+        .isEqualTo("WARN");
+  }
+
+  @Test
   void noFrameworkExceptionResolverIsSilenced() {
     // T-014 handles a type mismatch itself, so the T-015 override for it is gone.
     String prefix = "logging.level.org.springframework.web.servlet.mvc.";

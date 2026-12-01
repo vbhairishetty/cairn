@@ -18,8 +18,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 /**
  * Refuses a request whose Host is not this machine (TM-11, DNS rebinding). A page on another site
  * can make a browser send requests to 127.0.0.1, but the browser still sends that site's name as
- * Host. It runs first in the security chain, before the CSRF filter reads the body and before any
- * controller.
+ * Host. It is the first servlet filter, so it runs before every filter Spring Boot registers (none
+ * reads the body: the form content filter is off), before the CSRF check and before any controller.
  *
  * <p>Exactly one Host header is required. Its name must be localhost, 127.0.0.1 or [::1] (any
  * case), with an optional port. The name Tomcat resolved for the request is checked too, because
@@ -65,6 +65,7 @@ final class HostHeaderFilter extends OncePerRequestFilter {
 
   /** Writes the fixed problem detail for a refused Host. */
   static void refuse(HttpServletResponse response, Verdict verdict) throws IOException {
+    ResponseHardening.addSecurityHeaders(response);
     log.info("request refused by the host check status={}", verdict == Verdict.FOREIGN ? 421 : 400);
     response.setStatus(verdict == Verdict.FOREIGN ? 421 : HttpServletResponse.SC_BAD_REQUEST);
     response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);

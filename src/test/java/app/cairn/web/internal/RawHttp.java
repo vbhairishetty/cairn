@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -18,7 +19,54 @@ final class RawHttp {
   /** A parsed response. Header names are lower case; a repeated header keeps its last value. */
   record Response(int status, Map<String, String> headers, String body) {}
 
+  /** What a streamed request got back and how much of the body the client managed to write. */
+  record Streamed(Response response, long bytesWritten) {}
+
   private RawHttp() {}
+
+  /**
+   * Sends the headers, then streams {@code chunks} chunks of {@code chunkBytes} bytes as the body
+   * while a second thread reads the answer. Stops writing when the server closes the connection.
+   */
+  static Streamed stream(int port, String head, int chunkBytes, int chunks)
+      throws IOException, InterruptedException {
+    ByteArrayOutputStream received = new ByteArrayOutputStream();
+    try (Socket socket = new Socket(InetAddress.getLoopbackAddress(), port)) {
+      socket.setSoTimeout(30_000);
+      Thread reader =
+          new Thread(() -> {
+            byte[] buffer = new byte[4096];
+            try {
+              int read;
+              while ((read = socket.getInputStream().read(buffer)) != -1) {
+                synchronized (received) {
+                  received.write(buffer, 0, read);
+                }
+              }
+            } catch (IOException e) {
+              // The server closed or reset the connection; what arrived is enough.
+            }
+          });
+      reader.start();
+      long written = 0;
+      try {
+        socket.getOutputStream().write(head.getBytes(StandardCharsets.ISO_8859_1));
+        byte[] chunk = new byte[chunkBytes];
+        Arrays.fill(chunk, (byte) 'a');
+        for (int i = 0; i < chunks; i++) {
+          socket.getOutputStream().write(chunk);
+          socket.getOutputStream().flush();
+          written += chunkBytes;
+        }
+      } catch (IOException e) {
+        // The server stopped reading and closed the connection.
+      }
+      reader.join(10_000);
+      synchronized (received) {
+        return new Streamed(parse(received.toString(StandardCharsets.UTF_8)), written);
+      }
+    }
+  }
 
   static Response send(int port, String request) throws IOException {
     try (Socket socket = new Socket(InetAddress.getLoopbackAddress(), port)) {
@@ -42,6 +90,15 @@ final class RawHttp {
       request.append(line).append("\r\n");
     }
     return request.append("Connection: close\r\n\r\n").toString();
+  }
+
+  /** A request head with no body and no Connection header, for a body streamed afterwards. */
+  static String head(String requestLine, String... headerLines) {
+    StringBuilder head = new StringBuilder(requestLine).append("\r\n");
+    for (String line : headerLines) {
+      head.append(line).append("\r\n");
+    }
+    return head.append("\r\n").toString();
   }
 
   private static Response parse(String raw) {

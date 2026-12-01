@@ -11,7 +11,6 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.firewall.RequestRejectedHandler;
-import org.springframework.security.web.header.HeaderWriterFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 
 /**
@@ -19,8 +18,8 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
  * auth or logout page. What protects Cairn is the local-network defenses configured here:
  *
  * <ul>
- *   <li>the Host check, first in the chain after the header writer, so a refusal still carries the
- *       security headers (TM-11);
+ *   <li>the Host check, the first servlet filter of all, so nothing reads a request body before it
+ *       (TM-11);
  *   <li>CSRF with the token in a cookie the page script reads, echoed in X-XSRF-TOKEN (TM-06);
  *   <li>the security headers, with a Content-Security-Policy that allows only this server's own
  *       assets (TM-19).
@@ -46,6 +45,19 @@ class SecurityConfiguration {
     return new ProblemRequestRejectedHandler();
   }
 
+  /**
+   * The Host check is the first servlet filter, ahead of everything Spring Boot registers, so no
+   * request body is read for a foreign Host (TM-11). It is not also in the security chain.
+   */
+  @Bean
+  FilterRegistrationBean<HostHeaderFilter> hostHeaderFilter() {
+    FilterRegistrationBean<HostHeaderFilter> registration =
+        new FilterRegistrationBean<>(new HostHeaderFilter());
+    registration.setDispatcherTypes(EnumSet.of(DispatcherType.REQUEST));
+    registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
+    return registration;
+  }
+
   /** Adds the headers and the Host check to the container's error dispatch. */
   @Bean
   FilterRegistrationBean<ErrorDispatchFilter> errorDispatchFilter() {
@@ -68,7 +80,6 @@ class SecurityConfiguration {
         .formLogin(AbstractHttpConfigurer::disable)
         .httpBasic(AbstractHttpConfigurer::disable)
         .logout(AbstractHttpConfigurer::disable)
-        .addFilterAfter(new HostHeaderFilter(), HeaderWriterFilter.class)
         .csrf(csrf ->
             csrf.csrfTokenRepository(tokens)
                 .csrfTokenRequestHandler(new HeaderOnlyCsrfTokenRequestHandler()))

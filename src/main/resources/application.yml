@@ -8,6 +8,12 @@ spring:
     # Single user, no login: no in-memory user and no generated password (design section 8).
     exclude:
       - org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+  mvc:
+    formcontent:
+      filter:
+        # Cairn takes JSON and multipart only. Boot's filter would read and decode a whole
+        # urlencoded PUT, PATCH or DELETE body before any security check (T-014).
+        enabled: false
   servlet:
     multipart:
       # Tomcat stops reading a file part past this size and the request gets a 413.

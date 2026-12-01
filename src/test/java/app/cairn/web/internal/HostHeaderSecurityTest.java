@@ -202,6 +202,41 @@ class HostHeaderSecurityTest {
   }
 
   @Test
+  void foreignHostPutWithAHugeFormBodyIsRefusedBeforeTheBodyIsRead() throws Exception {
+    int megabyte = 1024 * 1024;
+    String head =
+        RawHttp.head(
+            "PUT /api/v1/documents HTTP/1.1",
+            "Host: evil.example",
+            "Content-Type: application/x-www-form-urlencoded",
+            "Content-Length: " + 50L * megabyte);
+
+    RawHttp.Streamed result = RawHttp.stream(port, head, megabyte, 50);
+
+    assertThat(result.response().status()).isEqualTo(421);
+    assertThat(result.bytesWritten()).as("bytes the client wrote").isLessThan(8L * megabyte);
+  }
+
+  @Test
+  void malformedFormBodyOnAPutWithALoopbackHostIsAnOrdinaryCsrfRefusal(CapturedOutput output)
+      throws IOException {
+    String body = "a=%zz";
+    RawHttp.Response response =
+        RawHttp.send(
+            port,
+            RawHttp.request(
+                    "PUT /api/v1/documents HTTP/1.1",
+                    "Host: localhost",
+                    "Content-Type: application/x-www-form-urlencoded",
+                    "Content-Length: " + body.length())
+                + body);
+
+    assertThat(response.status()).isEqualTo(403);
+    assertThat((String) JsonPath.read(response.body(), "$.code")).isEqualTo("csrf_failed");
+    assertThat(output.getAll()).doesNotContain(" ERROR ").doesNotContain("\"level\":\"ERROR\"");
+  }
+
+  @Test
   void absoluteFormRequestLineWithALoopbackHostIsAllowed() throws IOException {
     RawHttp.Response response =
         RawHttp.send(

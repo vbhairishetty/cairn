@@ -65,6 +65,11 @@ class ErrorResponseTest {
   }
 
   @Test
+  void theApplicationRegistersTheBindAddressCheck() {
+    assertThat(context.getBeansOfType(BindAddressCheck.class)).hasSize(1);
+  }
+
+  @Test
   void theFrameworkResolverLogLevelIsNoLongerForcedUp() {
     assertThat(environment.getProperty(RESOLVER_LOGGER)).isNull();
   }
