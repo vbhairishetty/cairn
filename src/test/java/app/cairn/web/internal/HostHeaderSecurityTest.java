@@ -8,10 +8,13 @@ import com.jayway.jsonpath.JsonPath;
 import java.io.IOException;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 
@@ -25,6 +28,7 @@ import org.springframework.context.annotation.Import;
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = "cairn.jobs.worker-enabled=false")
 @Import(TestcontainersConfiguration.class)
+@ExtendWith(OutputCaptureExtension.class)
 class HostHeaderSecurityTest {
 
   private static final String JOB = "/api/v1/jobs/00000000-0000-0000-0000-000000000001";
@@ -171,6 +175,8 @@ class HostHeaderSecurityTest {
             port,
             RawHttp.request("GET http://evil.example" + JOB + " HTTP/1.1", "Host: localhost"));
 
+    // Tomcat's own check passes this test even without the filter's server-name check; the guard
+    // for that check is HostHeaderFilterTest.loopbackHeaderWithAForeignResolvedServerNameIs421.
     assertThat(response.status()).isIn(400, 421);
   }
 
@@ -181,7 +187,18 @@ class HostHeaderSecurityTest {
             port,
             RawHttp.request("GET http://localhost" + JOB + " HTTP/1.1", "Host: evil.example"));
 
+    // Same note: HostHeaderFilterTest holds the guard for the filter's own check.
     assertThat(response.status()).isIn(400, 421);
+  }
+
+  @Test
+  void invalidHostValueIsNotLoggedByTheContainer(CapturedOutput output) throws IOException {
+    RawHttp.Response response =
+        RawHttp.send(
+            port, RawHttp.request("GET " + JOB + " HTTP/1.1", "Host: marker-7431@example"));
+
+    assertThat(response.status()).isEqualTo(400);
+    assertThat(output.getAll()).doesNotContain("marker-7431");
   }
 
   @Test

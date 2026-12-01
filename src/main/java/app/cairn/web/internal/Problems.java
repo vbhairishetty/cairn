@@ -11,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 final class Problems {
 
   static final String CODE = "code";
+  static final String NOT_FOUND = "not_found";
   static final String INVALID_REQUEST = "invalid_request";
   static final String INTERNAL_ERROR = "internal_error";
   static final String FILE_TOO_LARGE = "file_too_large";
@@ -49,7 +50,7 @@ final class Problems {
   /** The code for an error that has no more specific one, chosen by its status. */
   static String codeFor(HttpStatusCode status) {
     if (status.value() == HttpStatus.NOT_FOUND.value()) {
-      return "not_found";
+      return NOT_FOUND;
     }
     if (status.value() == HttpStatus.CONTENT_TOO_LARGE.value()) {
       return FILE_TOO_LARGE;

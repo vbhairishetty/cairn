@@ -1,12 +1,16 @@
 package app.cairn.web.internal;
 
-import org.springframework.boot.web.server.autoconfigure.ServerProperties;
+import jakarta.servlet.DispatcherType;
+import java.util.EnumSet;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.firewall.RequestRejectedHandler;
 import org.springframework.security.web.header.HeaderWriterFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 
@@ -36,6 +40,22 @@ class SecurityConfiguration {
           + "img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; "
           + "form-action 'self'; frame-ancestors 'none'";
 
+  /** Answers a firewall rejection with a problem detail and the security headers. */
+  @Bean
+  RequestRejectedHandler requestRejectedHandler() {
+    return new ProblemRequestRejectedHandler();
+  }
+
+  /** Adds the headers and the Host check to the container's error dispatch. */
+  @Bean
+  FilterRegistrationBean<ErrorDispatchFilter> errorDispatchFilter() {
+    FilterRegistrationBean<ErrorDispatchFilter> registration =
+        new FilterRegistrationBean<>(new ErrorDispatchFilter());
+    registration.setDispatcherTypes(EnumSet.of(DispatcherType.ERROR));
+    registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
+    return registration;
+  }
+
   @Bean
   SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
     // The script reads this cookie, so it is not HttpOnly. SameSite=Strict keeps other sites from
@@ -60,10 +80,5 @@ class SecurityConfiguration {
                 .contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY)))
         .exceptionHandling(errors -> errors.accessDeniedHandler(new ProblemAccessDeniedHandler()))
         .build();
-  }
-
-  @Bean
-  BindAddressCheck bindAddressCheck(ServerProperties properties) {
-    return new BindAddressCheck(properties);
   }
 }

@@ -17,7 +17,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.web.server.autoconfigure.ServerProperties;
-import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 
 /**
  * TM-07: Cairn listens on this machine only unless the user says otherwise, and says so loudly when
@@ -82,11 +82,8 @@ class BindAddressTest {
     runner.withPropertyValues("server.address=").run(context -> assertThat(logs.list).hasSize(1));
   }
 
+  /** The application's own registration, plus the properties bean Spring Boot provides. */
   @EnableConfigurationProperties(ServerProperties.class)
-  static class Config {
-    @Bean
-    BindAddressCheck bindAddressCheck(ServerProperties properties) {
-      return new BindAddressCheck(properties);
-    }
-  }
+  @Import(BindAddressConfiguration.class)
+  static class Config {}
 }

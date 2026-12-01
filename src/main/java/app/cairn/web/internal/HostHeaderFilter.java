@@ -60,6 +60,11 @@ final class HostHeaderFilter extends OncePerRequestFilter {
       chain.doFilter(request, response);
       return;
     }
+    refuse(response, verdict);
+  }
+
+  /** Writes the fixed problem detail for a refused Host. */
+  static void refuse(HttpServletResponse response, Verdict verdict) throws IOException {
     log.info("request refused by the host check status={}", verdict == Verdict.FOREIGN ? 421 : 400);
     response.setStatus(verdict == Verdict.FOREIGN ? 421 : HttpServletResponse.SC_BAD_REQUEST);
     response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
@@ -67,7 +72,8 @@ final class HostHeaderFilter extends OncePerRequestFilter {
     response.getWriter().write(verdict == Verdict.FOREIGN ? FOREIGN : MALFORMED);
   }
 
-  private static Verdict verdict(HttpServletRequest request) {
+  /** Checks the Host header and the name the container resolved for the request. */
+  static Verdict verdict(HttpServletRequest request) {
     List<String> hosts = Collections.list(request.getHeaders("Host"));
     if (hosts.size() != 1) {
       return Verdict.MALFORMED;

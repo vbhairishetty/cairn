@@ -1,5 +1,7 @@
 package app.cairn.web.internal;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -73,6 +75,15 @@ class JobControllerApiTest {
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
         .andExpect(jsonPath("$.status").value(404))
         .andExpect(jsonPath("$.detail").value("job not found"));
+  }
+
+  @Test
+  void unknownJobIs404NotFoundWithCodeAndNoPath() throws Exception {
+    mvc.perform(get("/api/v1/jobs/{id}", UUID.fromString("00000000-0000-0000-0000-000000000999")))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("not_found"))
+        .andExpect(jsonPath("$.instance").value("about:blank"))
+        .andExpect(content().string(not(containsString("00000000-0000-0000-0000-000000000999"))));
   }
 
   @Test

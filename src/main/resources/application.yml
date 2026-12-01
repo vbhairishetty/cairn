@@ -59,6 +59,9 @@ cairn:
 
 logging:
   level:
+    # Tomcat logs the raw value of an invalid Host header at INFO before any filter runs. The
+    # request is refused either way (T-014).
+    org.apache.coyote.http11.Http11Processor: WARN
     # Parser warnings can quote bytes from the document (TM-08).
     org.apache.pdfbox: OFF
     org.apache.fontbox: OFF
