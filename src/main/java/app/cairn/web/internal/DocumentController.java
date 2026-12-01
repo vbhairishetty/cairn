@@ -116,7 +116,8 @@ class DocumentController {
               HttpStatus.UNPROCESSABLE_CONTENT,
               reason.code(),
               "the PDF's compressed data expands to more than "
-                  + Problems.size(limits.maxDecodedBytes()));
+                  + Problems.size(limits.maxDecodedBytes())
+                  + ", or opening it needs more memory than allowed");
       case PARSER_BUSY ->
           Problems.response(HttpStatus.SERVICE_UNAVAILABLE, reason.code(), busyDetail(limits));
     };

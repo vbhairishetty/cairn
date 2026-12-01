@@ -44,7 +44,7 @@ class UploadProblemDetailTest {
     "FILE_TOO_LARGE, 413, the file is larger than 5 MB",
     "TOO_MANY_PAGES, 422, the PDF has more than 7 pages",
     "PARSER_BUSY, 503, other uploads were still being checked after waiting 3 seconds; try again shortly",
-    "DECOMPRESSION_LIMIT, 422, the PDF's compressed data expands to more than 32 MB"
+    "DECOMPRESSION_LIMIT, 422, 'the PDF''s compressed data expands to more than 32 MB, or opening it needs more memory than allowed'"
   })
   void refusalDetailUsesTheConfiguredLimits(RejectionReason reason, int status, String detail)
       throws Exception {

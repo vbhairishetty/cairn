@@ -36,6 +36,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -235,6 +236,35 @@ class UploadLimitsSecurityTest {
     assertProblem(firstResponse, 422, "decompression_limit");
     assertProblem(secondResponse, 422, "decompression_limit");
     assertThat(bothTook).isLessThan(Duration.ofSeconds(15));
+    assertThat(unrelated.statusCode()).isEqualTo(404);
+    assertThat(unrelatedTook).isLessThan(Duration.ofSeconds(1));
+    assertThat(heapGrowth).isLessThan(512L * 1024 * 1024);
+    assertNothingKept(data);
+  }
+
+  /**
+   * Every spelling the security review used to slip the bomb past a stream scanner is refused,
+   * whichever layer catches it (the decode budget or the child JVM's heap limit), without the app
+   * JVM running out of memory or stalling.
+   */
+  @ParameterizedTest
+  @EnumSource(SyntheticPdfs.BombSpelling.class)
+  void everySpellingOfTheLargeBombIsRefusedWithoutHurtingTheServer(
+      SyntheticPdfs.BombSpelling spelling) throws Exception {
+    byte[] body = multipart(SyntheticPdfs.largeObjectStreamBomb(spelling));
+    HeapSampler heap = HeapSampler.start();
+
+    CompletableFuture<HttpResponse<String>> upload = sendAsync(body);
+    long unrelatedStart = System.nanoTime();
+    HttpResponse<String> unrelated =
+        HTTP.send(
+            HttpRequest.newBuilder(uri(port, "/api/v1/jobs/" + UUID.randomUUID())).GET().build(),
+            HttpResponse.BodyHandlers.ofString());
+    Duration unrelatedTook = Duration.ofNanos(System.nanoTime() - unrelatedStart);
+    HttpResponse<String> response = upload.get(60, TimeUnit.SECONDS);
+    long heapGrowth = heap.stop();
+
+    assertProblem(response, 422, "decompression_limit");
     assertThat(unrelated.statusCode()).isEqualTo(404);
     assertThat(unrelatedTook).isLessThan(Duration.ofSeconds(1));
     assertThat(heapGrowth).isLessThan(512L * 1024 * 1024);
