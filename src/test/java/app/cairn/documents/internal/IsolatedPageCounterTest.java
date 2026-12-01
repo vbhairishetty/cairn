@@ -80,46 +80,59 @@ class IsolatedPageCounterTest {
   }
 
   /**
-   * The application's own environment may carry JVM options; the child must not inherit them. With
-   * {@code -Xmx2g} leaked the bomb takes about 11 seconds to exhaust the child; with the configured
-   * 256 MB it takes under 2.
+   * The application's own environment may carry JVM options; the child must not inherit them. The
+   * leaked options turn off the out-of-memory exit, so if they reached the child its heap error
+   * would end it as an unexplained failure instead of the decompression refusal.
    */
   @Test
   void jvmOptionsInTheParentEnvironmentDoNotReachTheChild() throws Exception {
     Path file = temp(SyntheticPdfs.largeObjectStreamBomb());
     ProcessBuilder helper = helper("count", file, HEAP, LIMIT);
-    helper.environment().put("_JAVA_OPTIONS", "-Xmx2g");
-    helper.environment().put("JAVA_TOOL_OPTIONS", "-Xmx2g");
-    helper.environment().put("JDK_JAVA_OPTIONS", "-Xmx2g");
+    String leaked = "-Xmx2g -XX:-ExitOnOutOfMemoryError";
+    helper.environment().put("_JAVA_OPTIONS", leaked);
+    helper.environment().put("JAVA_TOOL_OPTIONS", leaked);
+    helper.environment().put("JDK_JAVA_OPTIONS", leaked);
 
-    List<String> lines = run(helper, Duration.ofSeconds(60));
+    List<String> lines = run(helper, Duration.ofSeconds(90));
 
     assertThat(lines)
         .anySatisfy(
             line -> assertThat(line).startsWith("result Refused[reason=DECOMPRESSION_LIMIT]"));
-    assertThat(elapsedMillis(lines)).isLessThan(6_000);
+    // Secondary: the configured 256 MB heap fills in about 2 s.
+    assertThat(elapsedMillis(lines)).isLessThan(30_000);
   }
 
+  /**
+   * The child opens a named pipe that has no writer, so it blocks forever without using CPU or
+   * heap: only its own deadline (1 s limit plus 2 s grace) can end it once the parent is gone.
+   */
   @Test
   void childOutlivingAKilledParentHaltsItselfShortlyAfterItsTimeLimit() throws Exception {
-    // A 2 GB child heap makes the bomb about 11 seconds of work; the deadline is 1 second.
-    Path file = temp(SyntheticPdfs.largeObjectStreamBomb());
+    Path pipe = dir.resolve("upload-" + UUID.randomUUID() + ".part");
+    Process mkfifo = new ProcessBuilder("mkfifo", pipe.toString()).start();
+    assertThat(mkfifo.waitFor()).isZero();
     Process helper =
-        helper("hold", file, 2048L * 1024 * 1024, Duration.ofSeconds(1))
+        helper("hold", pipe, HEAP, Duration.ofSeconds(1))
             .redirectError(ProcessBuilder.Redirect.DISCARD)
             .start();
-    long childPid;
+    ProcessHandle child = null;
     try (BufferedReader out =
         new BufferedReader(
             new InputStreamReader(helper.getInputStream(), StandardCharsets.UTF_8))) {
-      childPid = Long.parseLong(out.readLine().substring("child ".length()));
+      long childPid = Long.parseLong(out.readLine().substring("child ".length()));
+      child = ProcessHandle.of(childPid).orElse(null);
       long start = System.nanoTime();
 
       helper.destroyForcibly().waitFor();
 
-      ProcessHandle child = ProcessHandle.of(childPid).orElse(null);
-      await().atMost(Duration.ofSeconds(9)).until(() -> child == null || !child.isAlive());
-      assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(9));
+      ProcessHandle watched = child;
+      await().atMost(Duration.ofSeconds(6)).until(() -> watched == null || !watched.isAlive());
+      assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(6));
+    } finally {
+      // A child without its deadline would block forever; never leave it running.
+      if (child != null) {
+        child.destroyForcibly();
+      }
     }
   }
 

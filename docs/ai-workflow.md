@@ -22,12 +22,12 @@ rewritten except to correct a factual error.
 
 | Measure | Count |
 | --- | --- |
-| Tasks merged | 14 |
-| Review rounds (total) | 44 |
-| Reviewer findings (High / Medium / Low) | 3 / 36 / 120 |
-| Security findings (High / Medium / Low) | 0 / 12 / 61 |
+| Tasks merged | 15 |
+| Review rounds (total) | 49 |
+| Reviewer findings (High / Medium / Low) | 4 / 41 / 142 |
+| Security findings (High / Medium / Low) | 2 / 16 / 71 |
 | Agent outputs rejected by the orchestrator | 1 |
-| CI failures after local gates passed | 4 |
+| CI failures after local gates passed | 5 |
 
 ## Design reviews
 
@@ -477,3 +477,37 @@ rewritten except to correct a factual error.
 - Rejected: nothing. CI: green on the first run.
 - Interview note: "A privacy promise is only as good as the rule that enforces it, so every
   sentence in the README had to point at something in the design or the code."
+
+### T-012: Add the upload endpoint with limits, generated storage and SHA-256 dedupe (2026-12-01)
+- Pull request: https://github.com/vbhairishetty/cairn/pull/26, plus the follow-up test-timing
+  fix on `fix/T-012-test-timing`
+- Implementer: sde2-implementer (Opus); rounds: 5 (rounds 4 and 5 approved by the director past
+  the round limit)
+- Most important finding (security S1 in rounds 2 and 3, reviewer H1 in round 3): a 9.7 MB PDF
+  whose object stream inflates to gigabytes exhausted the app's heap while PDFBox opened it,
+  stalling the whole JVM. A syntax-based decode budget (round 3) was bypassed by both reviewers
+  with one-byte spellings (a space after `stream`, a comment before it). The director then chose
+  to run PDFBox only in a child JVM with a 256 MB heap, an empty environment except the locale,
+  and its own deadline; the decode budget stays as a fast first filter.
+- Reviewer findings: 1 High, 5 Medium, 22 Low. Others: filter-chain errors were not problem
+  details, a truncated multipart body was a 500, the duplicate-key race was not tested
+  deterministically, and the reviewer's own startup-cleanup suggestion would have deleted every
+  stored PDF on a wrong database (the director agreed to keep orphans).
+- Security findings: 2 High, 4 Medium, 10 Low (the two Highs are distinct: the round-2 heap
+  exhaustion, and the round-3 bypass of the new decode budget). Others: uncapped parser threads,
+  the cleaner following a symlinked folder, and the child heap cap depending on one untested
+  line (an inherited `_JAVA_OPTIONS` raised it to 6 GB).
+- Director decisions: problem codes (`csrf_failed`, `forbidden`, `parser_busy`,
+  `decompression_limit` and the rest), a 10 s wait for a parse slot, the child-JVM inspector, a
+  tightened process rule in `security.md`, keeping orphan PDFs.
+- Orchestrator error: the README sentence first approved for this card assumed a run step the
+  README did not have.
+- Follow-up review: security found the new timing bounds did not reliably catch regressions
+  (a leaked environment passed 2 of 8 runs), so the checks were made outcome-based: a leaked JVM
+  option changes the child's exit, and the killed-parent child reads a pipe that never ends.
+- CI: one failure after local gates passed: a timing race in
+  `PdfInspectorTest.outOfMemoryInTheParserIsAStorageErrorNotARefusal` on the Linux runner. The
+  fix landed after the merge, so it ships in this follow-up. The repository was briefly made
+  private, which broke dependency review and CodeQL until it was made public again.
+- Interview note: "The bomb kept winning until the defense stopped trying to recognize it and
+  simply ran the parser somewhere it could not hurt anything."
