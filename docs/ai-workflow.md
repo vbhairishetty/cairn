@@ -494,9 +494,9 @@ rewritten except to correct a factual error.
   deterministically, and the reviewer's own startup-cleanup suggestion would have deleted every
   stored PDF on a wrong database (the director agreed to keep orphans).
 - Security findings: 2 High, 4 Medium, 10 Low (the two Highs are distinct: the round-2 heap
-  exhaustion, and the round-3 bypass of the new decode budget). Others: uncapped parser threads, the cleaner
-  following a symlinked folder, and the child heap cap depending on one untested line (an
-  inherited `_JAVA_OPTIONS` raised it to 6 GB).
+  exhaustion, and the round-3 bypass of the new decode budget). Others: uncapped parser threads,
+  the cleaner following a symlinked folder, and the child heap cap depending on one untested
+  line (an inherited `_JAVA_OPTIONS` raised it to 6 GB).
 - Director decisions: problem codes (`csrf_failed`, `forbidden`, `parser_busy`,
   `decompression_limit` and the rest), a 10 s wait for a parse slot, the child-JVM inspector, a
   tightened process rule in `security.md`, keeping orphan PDFs.

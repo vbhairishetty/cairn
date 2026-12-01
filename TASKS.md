@@ -175,6 +175,8 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
   arithmetic saturating, so a huge setting cannot disable the watchdog (security S1); a
   `loader.properties` next to the executable jar is still unprobed. (The helper-JVM tests were
   made outcome-based in the T-012 follow-up.)
+  `PdfInspectorTest.awaitCalls` claims to check that a count "stays"; make it
+  `await().during(...)` or fix the comment (T-012 follow-up review R1, security S4, Low).
 - Rule wording suggestion for the director (T-012 security S2, Low): the inspector rule in
   `security.md` could also name "the running JVM's classpath and validated configuration
   values" among the allowed command parts.
