@@ -3,7 +3,6 @@ package app.cairn.documents.internal;
 import app.cairn.documents.DocumentStorageException;
 import app.cairn.documents.RejectionReason;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Objects;
@@ -15,38 +14,26 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.apache.pdfbox.Loader;
-import org.apache.pdfbox.io.MemoryUsageSetting;
-import org.apache.pdfbox.io.RandomAccessReadBufferedFile;
-import org.apache.pdfbox.pdmodel.PDDocument;
-import org.apache.pdfbox.pdmodel.PDPage;
-import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Opens a PDF with PDFBox under a time limit, after a decoded-size check, and counts its pages.
- * Each parse runs on its own thread so a hostile file cannot hold the request past the limit.
- * PDFBox stops at its next file read once interrupted, but work between reads goes on, so a
- * timed-out parse keeps its thread until it returns; at most {@code maxLiveParses} such threads
- * exist. At the cap up to {@code maxWaitingUploads} uploads wait, in arrival order and for at most
- * {@code slotWait}, for one to return; any other upload, or one whose wait runs out, is refused as
- * busy without parsing.
+ * Runs the page count of each upload under a time limit and a cap on concurrent parses. The count
+ * itself runs in a separate Java process with a capped heap ({@link IsolatedPageCounter}), which is
+ * the memory and CPU boundary for hostile files; this class bounds how many such processes exist
+ * and how long a request waits for one.
  *
- * <p>Before PDFBox opens a file, {@link DecodeBudget} checks, inside the same slot and time limit,
- * that its compressed streams do not expand past {@code maxDecodedBytes}: PDFBox inflates object
- * streams into heap buffers of unbounded size while opening.
+ * <p>Each parse runs on its own thread, and a parse counts as live from that thread's start until
+ * it returns, which for the real counter is after its process has exited (a timed-out process is
+ * killed and waited for). At most {@code maxLiveParses} parses are live. At the cap up to {@code
+ * maxWaitingUploads} uploads wait, in arrival order and for at most {@code slotWait}, for one to
+ * return; any other upload, or one whose wait runs out, is refused as busy without parsing.
  */
 final class PdfInspector implements AutoCloseable {
 
   private static final Logger log = LoggerFactory.getLogger(PdfInspector.class);
 
-  // Limits PDFBox's stream cache only; it does not bound what PDFBox decodes into heap buffers.
-  // DecodeBudget bounds that before PDFBox runs.
-  private static final long MAX_PARSER_MEMORY = 16L * 1024 * 1024;
-  private static final long MAX_PARSER_SCRATCH = 64L * 1024 * 1024;
-
-  /** Opens the file and counts pages; the real one uses PDFBox, tests may slow it down. */
+  /** Opens the file and counts pages; the real one is isolated, tests may slow it down. */
   @FunctionalInterface
   interface PageCounter {
     PdfInspection count(Path file, int maxPages) throws IOException, InterruptedException;
@@ -71,7 +58,7 @@ final class PdfInspector implements AutoCloseable {
         properties.maxLiveParses(),
         properties.parseSlotWait(),
         properties.maxWaitingUploads(),
-        new PdfBoxPageCounter(properties.dataDir(), properties.maxDecodedBytes().toBytes()));
+        new IsolatedPageCounter(properties));
   }
 
   PdfInspector(
@@ -112,6 +99,11 @@ final class PdfInspector implements AutoCloseable {
       thread.interrupt();
       return new PdfInspection.Refused(RejectionReason.PARSE_TIMEOUT);
     } catch (ExecutionException e) {
+      if (e.getCause() instanceof InspectorFailedException failed) {
+        // The inspector process crashed or printed nonsense: a server error, not the file's.
+        log.error("pdf inspector failed errorType={}", failed.getClass().getSimpleName());
+        throw new DocumentStorageException("upload could not be checked errorType=inspector");
+      }
       if (e.getCause() instanceof VirtualMachineError error) {
         // The JVM ran short, not the file's fault: report a server error, never not_a_pdf.
         log.error("pdf parser failed errorType={}", error.getClass().getSimpleName());
@@ -193,46 +185,5 @@ final class PdfInspector implements AutoCloseable {
       throw e;
     }
     return thread;
-  }
-
-  /** Counts pages by walking the page tree, so a false {@code /Count} cannot hide pages. */
-  private record PdfBoxPageCounter(Path scratchDirectory, long maxDecodedBytes)
-      implements PageCounter {
-
-    @Override
-    public PdfInspection count(Path file, int maxPages) throws IOException {
-      // The file is at most the upload limit (10 MB), so reading it whole is bounded.
-      if (DecodeBudget.exceeds(Files.readAllBytes(file), maxDecodedBytes)) {
-        return new PdfInspection.Refused(RejectionReason.DECOMPRESSION_LIMIT);
-      }
-      MemoryUsageSetting memory =
-          MemoryUsageSetting.setupMixed(MAX_PARSER_MEMORY, MAX_PARSER_SCRATCH)
-              .setTempDir(scratchDirectory.toFile());
-      try (RandomAccessReadBufferedFile source = new RandomAccessReadBufferedFile(file.toFile());
-          PDDocument document = Loader.loadPDF(source, "", null, null, memory.streamCache)) {
-        if (document.isEncrypted()) {
-          return new PdfInspection.Refused(RejectionReason.ENCRYPTED_PDF);
-        }
-        return countPages(document, maxPages);
-      } catch (InvalidPasswordException e) {
-        return new PdfInspection.Refused(RejectionReason.ENCRYPTED_PDF);
-      }
-    }
-
-    private static PdfInspection countPages(PDDocument document, int maxPages) {
-      int pages = 0;
-      for (PDPage ignored : document.getPages()) {
-        pages++;
-        if (pages > maxPages) {
-          return new PdfInspection.Refused(RejectionReason.TOO_MANY_PAGES);
-        }
-        if (Thread.currentThread().isInterrupted()) {
-          return new PdfInspection.Refused(RejectionReason.PARSE_TIMEOUT);
-        }
-      }
-      return pages == 0
-          ? new PdfInspection.Refused(RejectionReason.NOT_A_PDF)
-          : new PdfInspection.Accepted(pages);
-    }
   }
 }

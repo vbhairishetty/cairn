@@ -11,21 +11,31 @@ import java.util.zip.Inflater;
 import java.util.zip.InflaterInputStream;
 
 /**
- * Counts how many bytes the streams of a PDF decode to, before any parser opens it, and stops as
- * soon as the total passes a budget. Nothing decoded is kept. Pure logic over the file's bytes.
+ * Counts how many bytes the streams of a PDF decode to and stops as soon as the total passes a
+ * budget. Nothing decoded is kept. Pure logic over the file's bytes, run as a fast first filter
+ * before the inspector process; the process's heap limit is the real boundary, so nothing relies on
+ * this scan alone.
  *
- * <p>Every {@code stream} keyword after a dictionary starts a stream. Its declared filter chain is
- * decoded stage by stage (FlateDecode, ASCIIHexDecode, ASCII85Decode, RunLengthDecode, LZWDecode);
- * the output of every stage counts. Each decoder stops at its own end marker, so neither {@code
- * /Length} nor a stray {@code endstream} can hide data. A chain that starts with any other filter
- * (images, Crypt, an indirect or unreadable {@code /Filter}) counts the stream's raw length, and
- * its data is also tried as Flate, so a misread dictionary cannot hide a Flate bomb.
+ * <p>One forward pass reads the file as PDF tokens outside stream data: comments, literal and hex
+ * strings are skipped and dictionaries are matched with a stack, so the work is linear in the file
+ * size. A {@code stream} keyword (after a dictionary, any whitespace or comments, or on its own)
+ * starts a stream; its data begins after optional spaces or tabs and one end of line. Its filter
+ * chain is the last {@code /Filter} key of the dictionary, as in PDFBox, and is decoded stage by
+ * stage (FlateDecode, ASCIIHexDecode, ASCII85Decode, RunLengthDecode, LZWDecode); the output of
+ * every stage counts. Each decoder stops at its own end marker, so neither {@code /Length} nor a
+ * stray {@code endstream} can hide data. A chain that starts with any other filter (images, Crypt,
+ * an indirect or unreadable {@code /Filter}, no dictionary) counts the stream's raw length, and
+ * data with a zlib header is also tried as Flate. The pass then resumes after the next {@code
+ * endstream}.
  */
 final class DecodeBudget {
 
   private static final byte[] STREAM = ascii("stream");
   private static final byte[] ENDSTREAM = ascii("endstream");
   private static final int BUFFER = 64 * 1024;
+  // Deeper nesting than this is not seen in real files; extra openers are ignored.
+  private static final int MAX_DEPTH = 256;
+  private static final int MAX_STRING = 64 * 1024;
 
   private DecodeBudget() {}
 
@@ -33,25 +43,58 @@ final class DecodeBudget {
   static boolean exceeds(byte[] pdf, long budget) {
     Counter counter = new Counter(budget);
     try {
-      for (int at = indexOf(pdf, STREAM, 0); at >= 0; at = indexOf(pdf, STREAM, at + 1)) {
-        if (Thread.currentThread().isInterrupted()) {
-          // The caller has given up on this file; its answer no longer matters.
-          return false;
-        }
-        int data = dataStart(pdf, at);
-        int dictionaryEnd = dictionaryEnd(pdf, at);
-        if (data < 0 || dictionaryEnd < 0) {
-          continue;
-        }
-        int dictionaryStart = dictionaryStart(pdf, dictionaryEnd);
-        List<String> filters =
-            dictionaryStart < 0 ? List.of() : Filters.of(pdf, dictionaryStart, dictionaryEnd);
-        countStream(pdf, data, filters, counter);
-      }
+      scan(pdf, counter);
       return false;
     } catch (OverBudget e) {
       return true;
     }
+  }
+
+  private static void scan(byte[] pdf, Counter counter) {
+    int[] openers = new int[MAX_DEPTH];
+    int depth = 0;
+    int at = 0;
+    while (at < pdf.length) {
+      if (Thread.currentThread().isInterrupted()) {
+        // The caller has given up on this file; its answer no longer matters.
+        return;
+      }
+      byte b = pdf[at];
+      if (b == '%') {
+        at = afterComment(pdf, at);
+      } else if (b == '(') {
+        at = afterLiteralString(pdf, at);
+      } else if (b == '<' && byteAt(pdf, at + 1) == '<') {
+        if (depth < MAX_DEPTH) {
+          openers[depth++] = at;
+        }
+        at += 2;
+      } else if (b == '<') {
+        at = afterHexString(pdf, at);
+      } else if (b == '>' && byteAt(pdf, at + 1) == '>') {
+        int opener = depth > 0 ? openers[--depth] : -1;
+        at += 2;
+        int keyword = afterWhitespaceAndComments(pdf, at);
+        if (isStreamKeyword(pdf, keyword)) {
+          List<String> filters = opener < 0 ? List.of() : Filters.of(pdf, opener, at);
+          at = countStreamAt(pdf, keyword, filters, counter);
+          depth = 0;
+        }
+      } else if (isStreamKeyword(pdf, at) && (at == 0 || !isRegular(pdf[at - 1]))) {
+        at = countStreamAt(pdf, at, List.of(), counter);
+        depth = 0;
+      } else {
+        at++;
+      }
+    }
+  }
+
+  /** Counts the stream whose keyword starts at {@code keyword}; returns where the scan resumes. */
+  private static int countStreamAt(byte[] pdf, int keyword, List<String> filters, Counter counter) {
+    int data = dataStart(pdf, keyword);
+    countStream(pdf, data, filters, counter);
+    int end = indexOf(pdf, ENDSTREAM, data);
+    return end < 0 ? pdf.length : end + ENDSTREAM.length;
   }
 
   private static void countStream(byte[] pdf, int data, List<String> filters, Counter counter) {
@@ -59,12 +102,12 @@ final class DecodeBudget {
       counter.take(decode(pdf, data, filters, counter));
       return;
     }
-    long raw = rawLength(pdf, data);
     long declared =
         filters.isEmpty() || !Stage.known(filters.get(0))
-            ? raw
+            ? rawLength(pdf, data)
             : decode(pdf, data, filters, counter);
-    long asFlate = decode(pdf, data, List.of("FlateDecode"), counter);
+    long asFlate =
+        hasZlibHeader(pdf, data) ? decode(pdf, data, List.of("FlateDecode"), counter) : 0;
     counter.take(Math.max(declared, asFlate));
   }
 
@@ -97,46 +140,102 @@ final class DecodeBudget {
 
   private static long rawLength(byte[] pdf, int data) {
     int end = indexOf(pdf, ENDSTREAM, data);
-    return (end < 0 ? pdf.length : end) - data;
+    return (long) (end < 0 ? pdf.length : end) - data;
   }
 
-  /** The first data byte after {@code stream} and its end of line, or -1 when not a keyword. */
-  private static int dataStart(byte[] pdf, int at) {
-    int after = at + STREAM.length;
-    if (after >= pdf.length) {
-      return -1;
+  /** PDFBox allows spaces or tabs after the keyword, then CR LF, LF or CR. */
+  private static int dataStart(byte[] pdf, int keyword) {
+    int at = keyword + STREAM.length;
+    while (at < pdf.length && (pdf[at] == ' ' || pdf[at] == '\t')) {
+      at++;
     }
-    if (pdf[after] == '\r') {
-      return after + 1 < pdf.length && pdf[after + 1] == '\n' ? after + 2 : after + 1;
+    if (at < pdf.length && pdf[at] == '\r') {
+      at++;
     }
-    return pdf[after] == '\n' ? after + 1 : -1;
+    if (at < pdf.length && pdf[at] == '\n') {
+      at++;
+    }
+    return at;
   }
 
-  /** Index just after the {@code >>} that precedes {@code stream}, or -1 if there is none. */
-  private static int dictionaryEnd(byte[] pdf, int at) {
-    int i = at - 1;
-    while (i >= 0 && isWhitespace(pdf[i])) {
-      i--;
+  private static boolean isStreamKeyword(byte[] pdf, int at) {
+    if (at < 0 || at + STREAM.length > pdf.length) {
+      return false;
     }
-    return i >= 1 && pdf[i] == '>' && pdf[i - 1] == '>' ? i + 1 : -1;
-  }
-
-  /** Index of the {@code <<} that opens the dictionary ending at {@code end}, or -1. */
-  private static int dictionaryStart(byte[] pdf, int end) {
-    int depth = 0;
-    for (int i = end - 1; i >= 1; i--) {
-      if (pdf[i] == '>' && pdf[i - 1] == '>') {
-        depth++;
-        i--;
-      } else if (pdf[i] == '<' && pdf[i - 1] == '<') {
-        depth--;
-        i--;
-        if (depth == 0) {
-          return i;
-        }
+    for (int i = 0; i < STREAM.length; i++) {
+      if (pdf[at + i] != STREAM[i]) {
+        return false;
       }
     }
-    return -1;
+    int after = at + STREAM.length;
+    return after == pdf.length || isWhitespace(pdf[after]);
+  }
+
+  private static boolean hasZlibHeader(byte[] pdf, int data) {
+    if (data + 1 >= pdf.length) {
+      return false;
+    }
+    int first = pdf[data] & 0xFF;
+    int second = pdf[data + 1] & 0xFF;
+    return (first & 0x0F) == 8 && (first * 256 + second) % 31 == 0;
+  }
+
+  private static int afterWhitespaceAndComments(byte[] pdf, int at) {
+    int i = at;
+    while (i < pdf.length) {
+      if (isWhitespace(pdf[i])) {
+        i++;
+      } else if (pdf[i] == '%') {
+        i = afterComment(pdf, i);
+      } else {
+        return i;
+      }
+    }
+    return i;
+  }
+
+  private static int afterComment(byte[] pdf, int at) {
+    int i = at;
+    while (i < pdf.length && pdf[i] != '\n' && pdf[i] != '\r') {
+      i++;
+    }
+    return i;
+  }
+
+  // A string that never closes within MAX_STRING is treated as a stray byte, so one unbalanced
+  // parenthesis cannot make the scan skip the rest of the file.
+  private static int afterLiteralString(byte[] pdf, int at) {
+    int depth = 0;
+    int i = at;
+    int limit = (int) Math.min(pdf.length, (long) at + MAX_STRING);
+    while (i < limit) {
+      byte b = pdf[i++];
+      if (b == '\\') {
+        i++;
+      } else if (b == '(') {
+        depth++;
+      } else if (b == ')' && --depth == 0) {
+        return i;
+      }
+    }
+    return at + 1;
+  }
+
+  // Only hex digits and whitespace may sit inside a hex string; anything else means it was not one.
+  private static int afterHexString(byte[] pdf, int at) {
+    for (int i = at + 1; i < pdf.length; i++) {
+      if (pdf[i] == '>') {
+        return i + 1;
+      }
+      if (!isWhitespace(pdf[i]) && Character.digit(pdf[i], 16) < 0) {
+        return at + 1;
+      }
+    }
+    return at + 1;
+  }
+
+  private static byte byteAt(byte[] pdf, int at) {
+    return at < pdf.length ? pdf[at] : 0;
   }
 
   static boolean isWhitespace(byte b) {
@@ -145,6 +244,10 @@ final class DecodeBudget {
 
   static boolean isDelimiter(byte b) {
     return "()<>[]{}/%".indexOf(b) >= 0;
+  }
+
+  private static boolean isRegular(byte b) {
+    return !isWhitespace(b) && !isDelimiter(b);
   }
 
   private static int indexOf(byte[] haystack, byte[] needle, int from) {
@@ -164,7 +267,6 @@ final class DecodeBudget {
     return text.getBytes(StandardCharsets.US_ASCII);
   }
 
-  /** Reads the top-level {@code /Filter} of a dictionary: names in order, with abbreviations. */
   private static final class Filters {
 
     private final byte[] pdf;
@@ -183,30 +285,33 @@ final class DecodeBudget {
 
     // An unreadable value yields a name no stage knows, which the caller treats conservatively.
     private List<String> read() {
+      List<String> last = List.of();
       int depth = 0;
       while (at < end) {
         byte b = pdf[at];
         if (b == '/' && depth == 0) {
           String key = name();
           if (key.equals("Filter")) {
-            return value();
+            // PDFBox keeps the last of duplicate keys.
+            last = value();
+          } else {
+            skipValue();
           }
-          skipValue();
         } else if (b == '(') {
           skipString();
         } else if (b == '%') {
           skipComment();
-        } else if (b == '<' && next() == '<' || b == '[') {
+        } else if ((b == '<' && next() == '<') || b == '[') {
           depth++;
           at += b == '[' ? 1 : 2;
-        } else if (b == '>' && next() == '>' || b == ']') {
+        } else if ((b == '>' && next() == '>') || b == ']') {
           depth--;
           at += b == ']' ? 1 : 2;
         } else {
           at++;
         }
       }
-      return List.of();
+      return last;
     }
 
     private List<String> value() {
@@ -246,7 +351,7 @@ final class DecodeBudget {
         name();
       } else if (b == '(') {
         skipString();
-      } else if (b == '[' || b == '<' && next() == '<') {
+      } else if (b == '[' || (b == '<' && next() == '<')) {
         skipNested();
       } else if (b == '<') {
         while (at < end && pdf[at] != '>') {
@@ -506,31 +611,41 @@ final class DecodeBudget {
     }
   }
 
+  /**
+   * Hex digits up to {@code >}. Data written without that end marker stops at the first byte that
+   * is neither a hex digit nor whitespace (the {@code endstream} after it), and a lone digit read
+   * just before such a byte is dropped as not part of the data.
+   */
   private static final class AsciiHexStream extends ByteDecoder {
+    private int high = -1;
+
     AsciiHexStream(InputStream in) {
       super(in);
     }
 
     @Override
     void fill() throws IOException {
-      int high = -1;
       while (pendingEnd < pending.length) {
         int c = in.read();
-        if (c < 0 || c == '>') {
+        if (c == '>') {
           if (high >= 0) {
             emit(high << 4);
           }
           done = true;
           return;
         }
-        int digit = Character.digit(c, 16);
+        int digit = c < 0 ? -1 : Character.digit(c, 16);
         if (digit < 0) {
-          continue;
+          if (c >= 0 && DecodeBudget.isWhitespace((byte) c)) {
+            continue;
+          }
+          done = true;
+          return;
         }
         if (high < 0) {
           high = digit;
         } else {
-          emit(high << 4 | digit);
+          emit((high << 4) | digit);
           high = -1;
         }
       }
@@ -661,7 +776,7 @@ final class DecodeBudget {
         previous = code;
         return;
       }
-      if (code > next || next >= MAX_CODES && code == next) {
+      if (code > next || (next >= MAX_CODES && code == next)) {
         done = true;
         return;
       }

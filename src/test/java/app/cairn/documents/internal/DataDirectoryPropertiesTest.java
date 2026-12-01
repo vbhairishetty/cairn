@@ -129,6 +129,22 @@ class DataDirectoryPropertiesTest {
   }
 
   @Test
+  void inspectorHeapBelow32MegabytesFailsStartup() {
+    runner
+        .withPropertyValues(
+            "cairn.documents.data-dir=" + dir, "cairn.documents.inspector-max-heap=16MB")
+        .run(context -> assertThat(context).hasFailed());
+  }
+
+  @Test
+  void inspectorHeapOf32MegabytesIsAccepted() {
+    runner
+        .withPropertyValues(
+            "cairn.documents.data-dir=" + dir, "cairn.documents.inspector-max-heap=32MB")
+        .run(context -> assertThat(context).hasNotFailed());
+  }
+
+  @Test
   void negativeWaiterCapFailsStartup() {
     runner
         .withPropertyValues(

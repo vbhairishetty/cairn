@@ -20,10 +20,13 @@ import org.springframework.validation.annotation.Validated;
  * @param maxLiveParses most parses that may run at once, counting ones that ran past the time limit
  *     and are still running
  * @param parseSlotWait how long an upload waits for a free parse at the cap before it is refused as
- *     busy; 0 refuses at once * @param maxWaitingUploads most uploads that may wait for a parse at
- *     once; past that an upload is refused as busy without waiting; 0 means none wait
- * @param maxDecodedBytes most bytes the compressed streams of a PDF may expand to; checked before
- *     PDFBox opens the file
+ *     busy; 0 refuses at once
+ * @param maxWaitingUploads most uploads that may wait for a parse at once; past that an upload is
+ *     refused as busy without waiting; 0 means none wait
+ * @param maxDecodedBytes most bytes the compressed streams of a PDF may expand to; a fast first
+ *     check before the inspector process starts
+ * @param inspectorMaxHeap heap limit of the separate Java process that opens each PDF; a file that
+ *     needs more is refused
  */
 @Validated
 @ConfigurationProperties("cairn.documents")
@@ -35,11 +38,17 @@ public record DocumentsProperties(
     @Min(1) @DefaultValue("2") int maxLiveParses,
     @NotNull @DefaultValue("10s") Duration parseSlotWait,
     @Min(0) @DefaultValue("4") int maxWaitingUploads,
-    @NotNull @DefaultValue("64MB") DataSize maxDecodedBytes) {
+    @NotNull @DefaultValue("64MB") DataSize maxDecodedBytes,
+    @NotNull @DefaultValue("256MB") DataSize inspectorMaxHeap) {
 
   @AssertTrue(message = "cairn.documents.max-bytes must be positive")
   public boolean isMaxBytesPositive() {
     return maxBytes == null || maxBytes.toBytes() > 0;
+  }
+
+  @AssertTrue(message = "cairn.documents.inspector-max-heap must be at least 32MB")
+  public boolean isInspectorMaxHeapLargeEnough() {
+    return inspectorMaxHeap == null || inspectorMaxHeap.toMegabytes() >= 32;
   }
 
   @AssertTrue(message = "cairn.documents.max-decoded-bytes must be positive")

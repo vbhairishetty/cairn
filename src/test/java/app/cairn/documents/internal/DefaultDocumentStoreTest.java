@@ -93,7 +93,8 @@ class DefaultDocumentStoreTest {
             2,
             Duration.ZERO,
             4,
-            DataSize.ofMegabytes(64));
+            DataSize.ofMegabytes(64),
+            DataSize.ofMegabytes(256));
     inspector = new PdfInspector(properties);
     return new DefaultDocumentStore(
         repository,

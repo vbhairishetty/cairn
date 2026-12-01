@@ -174,11 +174,19 @@ class PdfInspectorTest {
 
   private DocumentsProperties properties(Duration timeout, DataSize maxDecoded) {
     return new DocumentsProperties(
-        dir, DataSize.ofMegabytes(10), 50, timeout, 2, Duration.ZERO, 4, maxDecoded);
+        dir,
+        DataSize.ofMegabytes(10),
+        50,
+        timeout,
+        2,
+        Duration.ZERO,
+        4,
+        maxDecoded,
+        DataSize.ofMegabytes(256));
   }
 
   private Path write(byte[] bytes) throws IOException {
-    return Files.write(dir.resolve("input.bin"), bytes);
+    return Files.write(dir.resolve("upload-" + java.util.UUID.randomUUID() + ".part"), bytes);
   }
 
   @Test

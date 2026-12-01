@@ -2,20 +2,31 @@ package app.cairn.documents.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.HexFormat;
+import java.util.List;
+import java.util.SplittableRandom;
+import java.util.stream.Stream;
 import java.util.zip.Deflater;
 import java.util.zip.DeflaterOutputStream;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.filter.FilterFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class DecodeBudgetTest {
 
   private static final int BUDGET = 100_000;
+  private static final long SEED = 20261130L;
 
   @Test
   void streamThatDecodesToExactlyTheBudgetIsWithinIt() {
@@ -145,6 +156,90 @@ class DecodeBudgetTest {
     assertThat(DecodeBudget.exceeds(pdf(), BUDGET)).isFalse();
   }
 
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "stream \n",
+        "stream  \r\n",
+        "stream\t\n",
+        "stream\r",
+      })
+  void streamKeywordWithTrailingSpacesOrABareCarriageReturnIsFound(String keyword) {
+    byte[] pdf =
+        pdf(
+            concat(
+                ascii("<< /Filter /FlateDecode >>\n" + keyword),
+                deflate(zeros(BUDGET + 1)),
+                ascii("\nendstream")));
+
+    assertThat(DecodeBudget.exceeds(pdf, BUDGET)).isTrue();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {">> %c\nstream\n", ">>\n%c\n\nstream\n"})
+  void commentBetweenTheDictionaryAndStreamDoesNotHideIt(String between) {
+    byte[] pdf =
+        pdf(
+            concat(
+                ascii("<< /Filter /FlateDecode " + between),
+                deflate(zeros(BUDGET + 1)),
+                ascii("\nendstream")));
+
+    assertThat(DecodeBudget.exceeds(pdf, BUDGET)).isTrue();
+  }
+
+  @Test
+  void lastOfDuplicateFilterKeysWinsAsInPdfBox() {
+    byte[] pdf =
+        pdf(stream("/Filter /ASCIIHexDecode /Filter /FlateDecode", deflate(zeros(BUDGET + 1))));
+
+    assertThat(DecodeBudget.exceeds(pdf, BUDGET)).isTrue();
+  }
+
+  @Test
+  void dictionaryOpenerInsideAStringDoesNotHideTheFilter() {
+    byte[] pdf = pdf(stream("/Title (a << b) /Filter /FlateDecode", deflate(zeros(BUDGET + 1))));
+
+    assertThat(DecodeBudget.exceeds(pdf, BUDGET)).isTrue();
+  }
+
+  @Test
+  void tenMegabytesOfEmptyStreamsAreScannedInLinearTime() {
+    byte[] unit = ascii(">>stream\nendstream\n");
+    byte[] pdf = new byte[10 * 1024 * 1024];
+    for (int at = 0; at + unit.length <= pdf.length; at += unit.length) {
+      System.arraycopy(unit, 0, pdf, at, unit.length);
+    }
+    long start = System.nanoTime();
+
+    boolean exceeds = DecodeBudget.exceeds(pdf, 64L * 1024 * 1024);
+
+    assertThat(exceeds).isFalse();
+    assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(2));
+  }
+
+  static Stream<Arguments> roundTrips() {
+    List<String> filters =
+        List.of("FlateDecode", "ASCIIHexDecode", "ASCII85Decode", "RunLengthDecode", "LZWDecode");
+    List<Integer> sizes = List.of(1, 2, 3, 4, 5, 4096, 100_003);
+    return filters.stream().flatMap(f -> sizes.stream().map(n -> Arguments.of(f, n)));
+  }
+
+  @ParameterizedTest(name = "{0} of {1} bytes")
+  @MethodSource("roundTrips")
+  void decoderCountsExactlyWhatPdfBoxEncoded(String filter, int size) throws IOException {
+    byte[] original = new byte[size];
+    new SplittableRandom(SEED + size).nextBytes(original);
+    ByteArrayOutputStream encoded = new ByteArrayOutputStream();
+    FilterFactory.INSTANCE
+        .getFilter(COSName.getPDFName(filter))
+        .encode(new ByteArrayInputStream(original), encoded, new COSDictionary(), 0);
+    byte[] pdf = pdf(stream("/Filter /" + filter, encoded.toByteArray()));
+
+    assertThat(DecodeBudget.exceeds(pdf, size)).isFalse();
+    assertThat(DecodeBudget.exceeds(pdf, size - 1L)).isTrue();
+  }
+
   // Helpers build PDF-shaped bytes; the scanner reads only stream objects.
 
   private static byte[] pdf(byte[]... objects) {
@@ -187,6 +282,14 @@ class DecodeBudgetTest {
       deflater.write(bytes);
     } catch (IOException e) {
       throw new UncheckedIOException(e);
+    }
+    return out.toByteArray();
+  }
+
+  private static byte[] concat(byte[]... parts) {
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    for (byte[] part : parts) {
+      out.writeBytes(part);
     }
     return out.toByteArray();
   }

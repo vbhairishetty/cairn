@@ -104,13 +104,55 @@ public final class SyntheticPdfs {
   }
 
   /**
-   * The security review's bomb: about 9.7 MB on disk, one object stream holding about 9.5 GB of
-   * deflated zeros, a broken {@code startxref}. Building it by deflating 9.5 GB would take a
-   * minute, so one block of a megabyte of zeros is deflated once and repeated: after the first
-   * block the window holds only zeros, so every later block decodes the same way. The zlib trailer
-   * carries the true checksum, so the stream is valid end to end.
+   * Ways to write the bomb's object-stream header that PDFBox accepts. The security review used
+   * them to slip past a strict stream scanner.
    */
+  public enum BombSpelling {
+    STANDARD("/Filter /FlateDecode", ">>\nstream\n", ""),
+    SPACE_BEFORE_LINE_FEED("/Filter /FlateDecode", ">>\nstream \n", ""),
+    TWO_SPACES_BEFORE_CRLF("/Filter /FlateDecode", ">>\nstream  \r\n", ""),
+    TAB_BEFORE_LINE_FEED("/Filter /FlateDecode", ">>\nstream\t\n", ""),
+    COMMENT_AFTER_DICTIONARY("/Filter /FlateDecode", ">> %c\nstream\n", ""),
+    COMMENT_LINE_BEFORE_STREAM("/Filter /FlateDecode", ">>\n%c\n\nstream\n", ""),
+    DUPLICATE_FILTER("/Filter /DCTDecode /Filter /FlateDecode", ">>\nstream\n", ""),
+    INDIRECT_FILTER("/Filter 6 0 R", ">>\nstream\n", "6 0 obj\n/FlateDecode\nendobj\n");
+
+    private final String filter;
+    private final String streamStart;
+    private final String extraObjects;
+
+    BombSpelling(String filter, String streamStart, String extraObjects) {
+      this.filter = filter;
+      this.streamStart = streamStart;
+      this.extraObjects = extraObjects;
+    }
+  }
+
+  /** {@link #largeObjectStreamBomb(BombSpelling)} with the standard spelling. */
   public static byte[] largeObjectStreamBomb() {
+    return largeObjectStreamBomb(BombSpelling.STANDARD);
+  }
+
+  /**
+   * The security review's bomb in the given spelling: about 9.7 MB on disk, one object stream
+   * holding about 9.5 GB of deflated zeros, a broken {@code startxref}.
+   */
+  public static byte[] largeObjectStreamBomb(BombSpelling spelling) {
+    return largeBombFile(LargeBombStream.BYTES, "5 0\n".length(), spelling);
+  }
+
+  // Built once on first use; every spelling shares the same 9.7 MB stream.
+  private static final class LargeBombStream {
+    static final byte[] BYTES = largeBombStream();
+  }
+
+  /**
+   * The bomb's object stream. Building it by deflating 9.5 GB would take a minute, so one block of
+   * a megabyte of zeros is deflated once and repeated: after the first block the window holds only
+   * zeros, so every later block decodes the same way. The zlib trailer carries the true checksum,
+   * so the stream is valid end to end.
+   */
+  private static byte[] largeBombStream() {
     int megabytes = 9_060;
     String header = "5 0\n";
     String object = "<< /Synthetic true >>";
@@ -142,7 +184,7 @@ public final class SyntheticPdfs {
       stream.write((int) (checksum >>> 16));
       stream.write((int) (checksum >>> 8));
       stream.write((int) checksum);
-      return largeBombFile(stream.toByteArray(), header.length());
+      return stream.toByteArray();
     } finally {
       deflater.end();
     }
@@ -181,7 +223,7 @@ public final class SyntheticPdfs {
     return (b << 16) | a;
   }
 
-  private static byte[] largeBombFile(byte[] objectStream, int first) {
+  private static byte[] largeBombFile(byte[] objectStream, int first, BombSpelling spelling) {
     ByteArrayOutputStream pdf = new ByteArrayOutputStream(objectStream.length + 1024);
     pdf.writeBytes(
         ("%PDF-1.7\n% "
@@ -189,15 +231,19 @@ public final class SyntheticPdfs {
                 + "\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
                 + "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"
                 + "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>\nendobj\n"
+                + spelling.extraObjects
                 + "4 0 obj\n<< /Type /ObjStm /N 1 /First "
                 + first
                 + " /Length "
                 + objectStream.length
-                + " /Filter /FlateDecode >>\nstream\n")
+                + " "
+                + spelling.filter
+                + " "
+                + spelling.streamStart)
             .getBytes(StandardCharsets.US_ASCII));
     pdf.writeBytes(objectStream);
     pdf.writeBytes(
-        ("\nendstream\nendobj\ntrailer\n<< /Root 1 0 R /Size 5 >>\nstartxref\n999999999\n%%EOF\n")
+        "\nendstream\nendobj\ntrailer\n<< /Root 1 0 R /Size 7 >>\nstartxref\n999999999\n%%EOF\n"
             .getBytes(StandardCharsets.US_ASCII));
     return pdf.toByteArray();
   }
