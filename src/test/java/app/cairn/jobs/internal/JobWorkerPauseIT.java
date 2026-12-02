@@ -171,6 +171,10 @@ class JobWorkerPauseIT {
 
   @Test
   void awaitIdleReturnsTrueAtOnceWhenNothingRuns() {
+    // A resumed worker counts each poll as in flight, so stop it first.
+    jobs.pause();
+    assertThat(jobs.awaitIdle(WAIT)).isTrue();
+
     boolean idle = jobs.awaitIdle(Duration.ZERO);
 
     assertThat(idle).isTrue();
