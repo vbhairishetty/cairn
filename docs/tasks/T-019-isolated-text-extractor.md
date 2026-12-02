@@ -30,8 +30,7 @@ validated list of text-line cells. Table and section reading build on this later
 - T-018 defines `CellExtractor.extract(UUID documentId, InputStream pdf)` (the caller closes the
   stream), `ExtractionResult` (`Cells` or `Refused` with one of six codes), `ExtractedCell`,
   `CellSection`, `Bbox(double x0, y0, x1, y1)`, the handler-side cell validation, and the
-  placeholder `UnavailableCellExtractor` (`@ConditionalOnMissingBean`), which stops loading
-  once this card's bean exists.
+  placeholder `UnavailableCellExtractor`, which this card deletes with its test.
 - Director, 2026-12-02: `.claude/rules/security.md` says the extraction child follows the
   inspector's rules except that its stdout carries cell text as JSON lines, capped in size and
   count, validated field by field, stored only in `raw_cell` and never logged. Out of memory is
@@ -56,6 +55,8 @@ Each JSON line is an object with exactly these keys, in any order:
 | 0 | output per the grammar | `Cells` or `Refused` for the token |
 | 3 | out of memory (`-XX:+ExitOnOutOfMemoryError`) | `Refused(DECOMPRESSION_LIMIT)` |
 | 4 | the child's own deadline (only when the parent is gone) | `Refused(PARSE_TIMEOUT)` |
+| - | the parent's `waitFor(parseTimeout)` expires (the normal timeout) | `Refused(PARSE_TIMEOUT)` |
+| - | output cap exceeded, or the reader thread failed | `ExtractionFailedException` |
 | 5 | PDFBox could not read the file | `ExtractionFailedException` (`internal_error`, retried; the attempt cap ends it) |
 | other, or killed | unknown | `ExtractionFailedException` |
 
@@ -69,16 +70,21 @@ flag first. The extractor never returns `not_an_sbc` in this card.
    with `setSortByPosition(true)` and emits one cell per non-blank visual line: `section`
    `"other"`, `col` 0, `row` counting from 0 per page, `text` with C0 and C1 control characters
    replaced by a space, runs of whitespace (including no-break spaces) collapsed to one space,
-   and trimmed. `bbox` is the union of the line's glyph boxes in unrotated page space, in PDF
-   points, relative to the crop box's top-left corner, rounded to 2 decimals, and clamped to the
-   crop box; text outside the crop box is kept with its clamped box. A line over 2,000
+   and trimmed. `bbox` is in the page as displayed (after `/Rotate`), in PDF points, with the
+   origin at the top-left of the displayed crop box and y growing downward: over the line's
+   `TextPosition`s, x0 = min `getXDirAdj()`, x1 = max (`getXDirAdj()` + `getWidthDirAdj()`),
+   y0 = min (`getYDirAdj()` - `getHeightDir()`), y1 = max `getYDirAdj()`, rounded to 2 decimals
+   and clamped to the displayed crop box; text outside it is kept with its clamped box. Worked
+   example: on a 612 x 792 page with `/Rotate 90`, a line drawn at the top-left of the displayed
+   page has x0 and y0 near 0, and x1 is at most 792. A line over 2,000
    characters fails the child (exit 5); real SBC lines are far shorter. Synthetic test PDFs
    give exact expected text and boxes within 0.5 points, including a page rotated 90 degrees
    and a crop box not at (0, 0).
 2. Given the compiled classes of `TextExtractorMain` and every `extract.internal` class it uses,
-   When `ChildDoesNotRenderTest` scans them (ArchUnit or a constant-pool scan), Then none
-   references `org.apache.pdfbox.rendering`, `PDImageXObject`, `javax.imageio`, or a
-   `PDFStreamEngine` subclass; and a dependency check fails the build if a JBIG2 or JPX plugin
+   When `ChildDoesNotRenderTest` scans them (an ArchUnit rule), Then the only stream engines are `PDFTextStripper` and one
+   named subclass of it in `extract.internal`, and nothing references
+   `org.apache.pdfbox.rendering`, `PDFRenderer`, `PageDrawer`, `PDImageXObject`, `getImage`,
+   `getOpaqueImage`, `javax.imageio`, or any other direct subclass of `PDFStreamEngine`; and a dependency check fails the build if a JBIG2 or JPX plugin
    (for example `jbig2-imageio`, `jai-imageio-jpeg2000`) appears on the classpath.
 3. Given a synthetic PDF with one text line and a Flate-compressed image XObject of
    20,000 x 20,000 RGB pixels (about 1.2 GB decoded, a few kilobytes compressed), When a real
@@ -88,7 +94,9 @@ flag first. The extractor never returns `not_an_sbc` in this card.
 4. Given the launcher, When it starts the child, Then the command holds only fixed values: the
    `java` under `java.home`, `-Xmx` from `cairn.extract.max-heap`, `-XX:+ExitOnOutOfMemoryError`,
    `-XX:+DisplayVMOutputToStderr`, `-XX:+UseSerialGC`, `-XX:TieredStopAtLevel=1`,
-   `-Djava.awt.headless=true`, the app's classpath, the fixed main class (directly, or through
+   `-Djava.awt.headless=true`, the app's classpath with every entry made absolute against the
+   parent's working directory (under `java -jar cairn.jar` the property is the relative
+   `cairn.jar`), the fixed main class (directly, or through
    `PropertiesLauncher` with `-Dloader.main=` in the executable jar), then the temporary file
    path, the page limit (`cairn.documents.max-pages`, 50) and the time limit in milliseconds.
    The working directory is the `extract` folder (so no `loader.properties` from elsewhere is
@@ -147,8 +155,9 @@ flag first. The extractor never returns `not_an_sbc` in this card.
 13. Given every failure path (start failure, copy failure, timeout, cap, contract failure,
     interrupt) with poisoned cell text in the child's output, Then neither the text nor the
     temporary file name appears in logs, exception messages, causes or suppressed exceptions.
-14. Given the application, Then exactly one `CellExtractor` bean exists (this one), and an
-    upload's extraction job now runs the child.
+14. Given the application, Then `getBeansOfType(CellExtractor.class)` has exactly one entry
+    (this one), the placeholder and its test are gone, and an upload's extraction job now runs
+    the child.
 15. Given `docs/adr/0007-raw-cell-storage-and-extractor-contract.md` (T-018) and
     `docs/threat-model.md`, Then the ADR records the child, the grammar, the caps, and the
     residual risk: the child runs as the same user and can read the data directory, so it bounds
@@ -171,6 +180,7 @@ flag first. The extractor never returns `not_an_sbc` in this card.
 | create | `src/main/java/app/cairn/extract/internal/ExtractionFailedException.java` | the one failure exception |
 | create | `src/main/java/app/cairn/extract/internal/ExtractProperties.java` | criterion 11 |
 | create | `src/main/java/app/cairn/extract/internal/ExtractWorkFolderCleaner.java` | criterion 12 |
+| delete | `src/main/java/app/cairn/extract/internal/UnavailableCellExtractor.java` and its test | T-018 placeholder |
 | modify | `src/main/resources/application.yml`, `docs/adr/0007-...`, `docs/threat-model.md`, `.claude/rules/data-and-privacy.md` | |
 | create | tests listed below, plus the test-only image-decoding main | |
 
@@ -189,11 +199,11 @@ none (implements T-018's `CellExtractor`).
 | `TextExtractorMainTest` (synthetic PDFs: text, boxes, rotation, crop box, control characters, long line, needs_ocr at 49 and 50 average, a blank page among text pages, encrypted, too many pages) | unit | 1, 9 |
 | `ChildDoesNotRenderTest`, classpath plugin check | architecture | 2 |
 | `ImageStreamNotDecodedTest` (real child; negative control exits 3) | security | 3 |
-| `IsolatedTextExtractorTest` (command in both modes, working directory, environment, stderr, temp file rules, timeouts, each exit code, cap, 3 MB output without deadlock, killed parent through a helper JVM, cleanup order) | unit and process | 4, 5, 6, 8 |
+| `IsolatedTextExtractorTest` (each row of the exit table, command in both modes, working directory, environment, stderr, temp file rules, timeouts, each exit code, cap, 3 MB output without deadlock, killed parent through a helper JVM, cleanup order) | unit and process | 4, 5, 6, 8 |
 | `ExtractorOutputParserTest` (parameterized over every rule in criterion 7) | unit | 7, 8 |
 | `ExtractorLogPrivacyTest` (each failure path with poisoned text) | security | 13 |
 | `ExtractKaiserIT` | integration | 10, 14 |
-| `PackagedJarExtractionIT` (Failsafe, against the repackaged jar: starts the child through `PropertiesLauncher` on a synthetic PDF) | integration | 4 |
+| `PackagedJarExtractionIT` (Failsafe: starts the repackaged jar with a relative `-jar` path from its own folder, which starts the child through `PropertiesLauncher` on a synthetic PDF) | integration | 4 |
 | `ExtractPropertiesTest`, `ExtractWorkFolderCleanerTest` | unit | 11, 12 |
 
 ## Security and privacy
