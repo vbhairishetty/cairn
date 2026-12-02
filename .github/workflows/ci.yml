@@ -38,6 +38,8 @@ jobs:
           key: maven-dist-${{ runner.os }}-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
       - name: Download Maven (with retry)
         run: scripts/ci/maven-download-with-retry.sh
+      - name: Fetch SBC fixtures
+        run: scripts/fixtures/fetch-sbc-fixtures.sh
       - name: Build and run all gates
         run: ./mvnw -B clean verify
 

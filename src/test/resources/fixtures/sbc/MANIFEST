@@ -1,3 +1,5 @@
 # SBC fixture PDFs, downloaded and verified by scripts/fixtures/fetch-sbc-fixtures.sh.
 # Format: <sha256> <file name> <https URL>. Sources and checks are in SOURCES.md.
 cacff9d7d4ae49c5ed12521655cfabd0b6e6293a1745f3a347c38968a6efe6a2 kaiser-seattle-most-standard-2026.pdf https://www.seattle.gov/documents/Departments/HumanResources/Benefits/Kaiser/2026_SBC_Most_Standard.pdf
+76fafe6a8e4d455e616ad4bd2bfce1b53558be037df9e56c8d889eb57c723291 aetna-seattle-most-preventive-2026.pdf https://www.seattle.gov/documents/Departments/HumanResources/Benefits/Aetna/2026_MOST_Preventive_SBC.pdf
+51e1704958c19fd43ee1f36916ab08989fa4185d0659c2918e6ffa4036cf57ed premera-standard-ppo-2026.pdf https://www.premera.com/documents/053632_2026.pdf
