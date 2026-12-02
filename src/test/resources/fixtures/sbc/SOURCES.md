@@ -70,10 +70,16 @@ file records it as a copay.
 | Publisher | City of Seattle, Human Resources (Benefits); plan administered by Aetna |
 | Source URL | https://www.seattle.gov/documents/Departments/HumanResources/Benefits/Aetna/2026_MOST_Preventive_SBC.pdf |
 | SHA-256 | `76fafe6a8e4d455e616ad4bd2bfce1b53558be037df9e56c8d889eb57c723291` |
-| Size and pages | 899,605 bytes, 10 pages (SBC pages 1 to 7), not encrypted, text layer present |
+| Size and pages | 899,605 bytes, 10 pages: the SBC is pages 1 to 7, pages 8 to 10 are accessibility and language-assistance notices; not encrypted, text layer present |
 | Fetched | 2026-12-02 (opened with PDFBox 3.0.8 in a throwaway JVM) |
 | Personal data | None. It is the blank plan summary an employer publishes for all employees: no member name, ID, address or claims |
 | Golden file | added in T-021 |
+
+### Checks
+
+| Check | Who | When | Result |
+| --- | --- | --- | --- |
+| No member data (PDFBox 3.0.8 text and metadata scan; no form fields, no member identifiers) | Independent reviewer and security reviewer | 2026-12-02 | None found |
 
 ## premera-standard-ppo-2026.pdf
 
@@ -83,7 +89,13 @@ file records it as a copay.
 | Publisher | Premera Blue Cross |
 | Source URL | https://www.premera.com/documents/053632_2026.pdf |
 | SHA-256 | `51e1704958c19fd43ee1f36916ab08989fa4185d0659c2918e6ffa4036cf57ed` |
-| Size and pages | 1,325,804 bytes, 7 pages, not encrypted, text layer present |
+| Size and pages | 1,325,804 bytes, 7 pages: the SBC is pages 1 to 6, page 7 is a nondiscrimination notice; not encrypted, text layer present. The PDF title metadata says "Standard PPO SBC SEBB" (Washington school employees' plan) while page 1 says "Premera Blue Cross: Standard PPO" |
 | Fetched | 2026-12-02 (opened with PDFBox 3.0.8 in a throwaway JVM) |
 | Personal data | None. It is the blank plan summary the insurer publishes for all members: no member name, ID, address or claims |
 | Golden file | added in T-021 |
+
+### Checks
+
+| Check | Who | When | Result |
+| --- | --- | --- | --- |
+| No member data (PDFBox 3.0.8 text and metadata scan; no form fields, no member identifiers) | Independent reviewer and security reviewer | 2026-12-02 | None found |

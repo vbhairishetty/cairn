@@ -52,6 +52,7 @@ class FetchSbcFixturesScriptTest {
         """
         #!/usr/bin/env bash
         out=""
+        for arg in "$@"; do printf '%s\\n' "$arg" >> "$STUB_CURL_ARGS"; done
         while [ $# -gt 0 ]; do
           if [ "$1" = "--output" ]; then out="$2"; shift; fi
           shift
@@ -116,6 +117,35 @@ class FetchSbcFixturesScriptTest {
     assertThat(leftovers()).isEmpty();
   }
 
+  @Test
+  void existingFileWithWrongHashIsRemovedAndFails() throws Exception {
+    Files.createDirectories(pdfDir);
+    Files.writeString(pdfDir.resolve("a.pdf"), "tampered synthetic content");
+    Files.writeString(manifest, line(sha(BODY), "a.pdf", GOOD_URL) + "\n");
+
+    Result result = run();
+
+    assertThat(result.exit()).isEqualTo(1);
+    assertThat(result.err()).contains("SHA-256 mismatch");
+    assertThat(leftovers()).isEmpty();
+  }
+
+  @Test
+  void curlIsCalledWithCurlrcIgnoredHttpsOnlySizeCapAndNoRedirects() throws Exception {
+    Files.writeString(manifest, line(sha(BODY), "a.pdf", GOOD_URL) + "\n");
+
+    Result result = run();
+
+    List<String> args = Files.readAllLines(repo.resolve("curl-args.txt"));
+    assertThat(result.exit()).isZero();
+    assertThat(args.getFirst()).isEqualTo("-q");
+    assertThat(args).containsSequence("--proto", "=https");
+    assertThat(args).containsSequence("--max-filesize", "10485760");
+    assertThat(args).contains("--max-time");
+    assertThat(args).doesNotContain("-L", "--location");
+    assertThat(args.getLast()).isEqualTo(GOOD_URL);
+  }
+
   @ParameterizedTest(name = "name {0} is rejected")
   @CsvSource({"../evil.pdf", "sub/evil.pdf", "UPPER.pdf", "a.txt"})
   void unsafeNameFailsWithExitTwoAndLeavesNoFile(String name) throws Exception {
@@ -178,6 +208,7 @@ class FetchSbcFixturesScriptTest {
             .directory(repo.toFile());
     builder.environment().put("PATH", repo.resolve("bin") + ":" + System.getenv("PATH"));
     builder.environment().put("STUB_CURL_SOURCE", repo.resolve("stub-body.bin").toString());
+    builder.environment().put("STUB_CURL_ARGS", repo.resolve("curl-args.txt").toString());
     Path out = repo.resolve("out.txt");
     Path err = repo.resolve("err.txt");
     builder.redirectOutput(out.toFile()).redirectError(err.toFile());
