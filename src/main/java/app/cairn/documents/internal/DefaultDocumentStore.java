@@ -112,6 +112,28 @@ class DefaultDocumentStore implements DocumentStore {
   }
 
   @Override
+  public Optional<InputStream> open(UUID documentId) {
+    Objects.requireNonNull(documentId, "documentId");
+    Optional<DocumentRow> row;
+    try {
+      row = repository.findRowById(documentId);
+    } catch (DataAccessException e) {
+      throw new DocumentStorageException(
+          "document could not be read errorType=" + e.getClass().getSimpleName());
+    }
+    if (row.isEmpty()) {
+      return Optional.empty();
+    }
+    try {
+      return Optional.of(files.open(row.get().storageName()));
+    } catch (IOException e) {
+      // Neither the message nor the cause is kept: both can hold the path or the storage name.
+      throw new DocumentStorageException(
+          "document file could not be read errorType=" + e.getClass().getSimpleName());
+    }
+  }
+
+  @Override
   public UploadLimits limits() {
     return limits;
   }

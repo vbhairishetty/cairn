@@ -24,6 +24,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 // Eight uploads parse at once in the concurrency tests, above the default cap of 2 live parses.
 @SpringBootTest(
@@ -38,6 +39,7 @@ class DocumentStoreIT {
 
   @Autowired private DocumentStore store;
   @Autowired private UploadTestData data;
+  @Autowired private JdbcClient jdbc;
 
   @BeforeEach
   void startEmpty() {
@@ -88,6 +90,57 @@ class DocumentStoreIT {
     assertThat(data.dataDir().resolve(storageName)).exists();
     assertThat(Files.readAllBytes(data.dataDir().resolve(storageName))).isEqualTo(pdf);
     assertThat(data.files()).extracting(Object::toString).containsExactly(storageName);
+  }
+
+  @Test
+  void openReturnsTheStoredBytes() throws Exception {
+    byte[] pdf = SyntheticPdfs.withPages(2);
+    UUID id = idOf(store.store(DocumentKind.SBC, new ByteArrayInputStream(pdf)));
+
+    byte[] read;
+    try (InputStream in = store.open(id).orElseThrow()) {
+      read = in.readAllBytes();
+    }
+
+    assertThat(read).isEqualTo(pdf);
+  }
+
+  @Test
+  void openUnknownIdIsEmpty() {
+    assertThat(store.open(UUID.randomUUID())).isEmpty();
+  }
+
+  @Test
+  void openMissingFileThrowsWithoutAPath() throws Exception {
+    UUID id =
+        idOf(store.store(DocumentKind.SBC, new ByteArrayInputStream(SyntheticPdfs.withPages(1))));
+    String storageName = data.storageNames().get(0);
+    Files.delete(data.dataDir().resolve(storageName));
+
+    assertThatThrownBy(() -> store.open(id))
+        .isInstanceOf(DocumentStorageException.class)
+        .hasNoCause()
+        .hasMessageNotContaining(storageName)
+        .hasMessageNotContaining(data.dataDir().toString())
+        .hasMessageNotContaining(id.toString());
+  }
+
+  @Test
+  void openOfAStorageNameThatIsNotGeneratedThrowsWithoutAPath() throws Exception {
+    UUID id =
+        idOf(store.store(DocumentKind.SBC, new ByteArrayInputStream(SyntheticPdfs.withPages(1))));
+    String storageName = data.storageNames().get(0);
+    Files.writeString(data.dataDir().resolve("planted.pdf"), "%PDF-planted");
+    jdbc.sql("update documents.document set storage_name = 'planted.pdf' where id = :id")
+        .param("id", id)
+        .update();
+
+    assertThatThrownBy(() -> store.open(id))
+        .isInstanceOf(DocumentStorageException.class)
+        .hasNoCause()
+        .hasMessageNotContaining("planted")
+        .hasMessageNotContaining(storageName)
+        .hasMessageNotContaining(data.dataDir().toString());
   }
 
   @Test
@@ -185,6 +238,10 @@ class DocumentStoreIT {
     byte[] magic = "%PDF-".getBytes(StandardCharsets.US_ASCII);
     return new SequenceInputStream(
         new ByteArrayInputStream(magic), new ZeroStream(totalBytes - magic.length));
+  }
+
+  private static UUID idOf(StoreResult result) {
+    return ((StoreResult.Stored) result).document().id();
   }
 
   private static StoredDocument withCreated(StoredDocument document, boolean created) {

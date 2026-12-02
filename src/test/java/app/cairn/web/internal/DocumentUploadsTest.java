@@ -104,6 +104,11 @@ class DocumentUploadsTest {
       }
 
       @Override
+      public Optional<InputStream> open(UUID documentId) {
+        throw new UnsupportedOperationException();
+      }
+
+      @Override
       public UploadLimits limits() {
         throw new UnsupportedOperationException();
       }

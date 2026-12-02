@@ -68,6 +68,14 @@ class DocumentRepository {
         .optional();
   }
 
+  /** The row with its generated storage name, for opening the file. */
+  Optional<DocumentRow> findRowById(UUID id) {
+    return jdbc.sql("select " + COLUMNS + ", storage_name from documents.document where id = :id")
+        .param("id", id)
+        .query((rs, n) -> new DocumentRow(existing(rs), rs.getString("storage_name")))
+        .optional();
+  }
+
   private static StoredDocument existing(ResultSet rs) throws SQLException {
     return new StoredDocument(
         rs.getObject("id", UUID.class),

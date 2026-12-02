@@ -1,6 +1,7 @@
 package app.cairn.documents.internal;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Path;
 
 /**
@@ -14,6 +15,14 @@ interface FileStore {
 
   /** Moves a temporary file atomically to a new generated name and returns that name. */
   String commit(Path temp) throws IOException;
+
+  /**
+   * Opens the stored file with the generated name for reading, without following a link. The caller
+   * closes the stream.
+   *
+   * @throws IOException when the name is not a generated one or the file cannot be opened
+   */
+  InputStream open(String storageName) throws IOException;
 
   /** Returns true when the stored file with the generated name exists. */
   boolean exists(String storageName);
