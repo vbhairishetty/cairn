@@ -22,10 +22,10 @@ rewritten except to correct a factual error.
 
 | Measure | Count |
 | --- | --- |
-| Tasks merged | 16 |
-| Review rounds (total) | 52 |
-| Reviewer findings (High / Medium / Low) | 4 / 43 / 150 |
-| Security findings (High / Medium / Low) | 2 / 17 / 76 |
+| Tasks merged | 17 |
+| Review rounds (total) | 53 |
+| Reviewer findings (High / Medium / Low) | 4 / 43 / 151 |
+| Security findings (High / Medium / Low) | 2 / 17 / 77 |
 | Agent outputs rejected by the orchestrator | 1 |
 | CI failures after local gates passed | 5 |
 
@@ -541,3 +541,23 @@ rewritten except to correct a factual error.
   deferred until after v0.1.0, with the Dependabot pull requests closed.
 - Interview note: "The Host check was first in the security chain, and that was the problem:
   a filter in front of the chain read the attacker's body before anyone asked who it was for."
+
+### T-017: Fix the flaky JobWorkerPauseIT idle test (2026-12-02)
+- Pull request: https://github.com/vbhairishetty/cairn/pull/29 (also carried the T-014 close-out)
+- Implementer: sde1-implementer (Sonnet); rounds: 1
+- Most important finding (review, Low): no test pins that `awaitIdle(Duration.ZERO)` returns
+  false while a job runs; a mutation making a zero timeout return true left every jobs IT
+  green. Older than this task; recorded in TASKS.md for the delete-everything card.
+- Reviewer findings: 0 High, 0 Medium, 1 Low. The reviewer reproduced the flake on its own
+  (old body 5 failures in 1,000 runs, fixed body 0 in 1,000) and mutation-checked that the
+  fixed test still fails when the zero-timeout check is broken.
+- Security findings: 0 High, 0 Medium, 1 Low: the commit message says the flake was "about 1
+  in 100", but the measured rate was 2.6% (about 1 in 40); corrected in the PR description.
+  Security confirmed the flake was the safe direction (busy while busy), not a defect that
+  delete-everything could hit.
+- Rejected: nothing.
+- CI: passed first time. Two reviewer runs failed locally when parallel builds shared
+  `target/` or Testcontainers; both passed when run alone.
+- Director decisions: approved the card; the T-014 close-out rode in this pull request.
+- Interview note: "The test was wrong, not the code: it asked a running worker whether it was
+  idle, so the fix was to ask the question the way production does."

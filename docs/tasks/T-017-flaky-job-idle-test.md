@@ -1,7 +1,7 @@
 ---
 id: T-017
 title: Fix the flaky JobWorkerPauseIT idle test
-status: IN_REVIEW
+status: DONE
 complexity: low
 risk: low
 agent: sde1-implementer

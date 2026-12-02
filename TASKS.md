@@ -25,7 +25,7 @@ cards (DRAFT to READY) in `/plan-day`.
 | T-014 | Local-network defenses: bind address, Host check, CSRF and security headers | sde1-implementer | DONE (PR #28) | T-012 |
 | T-015 | JSON logs with scrubbing and `LogPrivacyTest` | sde1-implementer | DONE (PR #19) | - |
 | T-016 | Replace the README and remove the Ollama exception from v0.1.0 | orchestrator | DONE (PR #20) | - |
-| T-017 | Fix the flaky `JobWorkerPauseIT` idle test | sde1-implementer | IN_REVIEW (PR #29) | - |
+| T-017 | Fix the flaky `JobWorkerPauseIT` idle test | sde1-implementer | DONE (PR #29) | - |
 
 ## Day 2 onward
 
