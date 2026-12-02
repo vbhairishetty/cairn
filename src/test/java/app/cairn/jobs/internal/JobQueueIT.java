@@ -30,6 +30,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 @JobsIntegrationTest
@@ -147,6 +148,42 @@ class JobQueueIT {
     assertThat(jobs.status(id).orElseThrow())
         .isEqualTo(new JobView(id, JobType.EXTRACT, documentId, JobStatus.FAILED, 1, code));
     assertThat(row(id).lockedAt()).isNull();
+  }
+
+  @Test
+  void decompressionLimitIsStoredAndNotRetried() {
+    UUID id = jobs.enqueue(JobType.EXTRACT, documentId);
+    handler.willReturn(JobOutcome.failure(JobErrorCode.DECOMPRESSION_LIMIT));
+    worker.pollOnce();
+    clock.advance(Duration.ofHours(1));
+
+    boolean workedAgain = worker.pollOnce();
+
+    assertThat(workedAgain).isFalse();
+    assertThat(handler.calls(documentId)).isEqualTo(1);
+    assertThat(row(id).lastErrorCode()).isEqualTo("decompression_limit");
+    assertThat(jobs.status(id).orElseThrow())
+        .isEqualTo(
+            new JobView(
+                id,
+                JobType.EXTRACT,
+                documentId,
+                JobStatus.FAILED,
+                1,
+                JobErrorCode.DECOMPRESSION_LIMIT));
+  }
+
+  @Test
+  void unknownErrorCodeIsRejected() {
+    UUID id = jobs.enqueue(JobType.EXTRACT, documentId);
+
+    assertThatThrownBy(() ->
+            jdbc.sql("update jobs.job set last_error_code = 'out_of_memory' where id = :id")
+                .param("id", id)
+                .update())
+        .isInstanceOf(DataIntegrityViolationException.class)
+        .hasMessageContaining("job_last_error_code_check");
+    assertThat(row(id).lastErrorCode()).isNull();
   }
 
   @Test
