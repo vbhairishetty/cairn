@@ -76,16 +76,21 @@ that implements it is T-019.
 7. Given the handler, Then it owns the transaction through a separate `RawCellWriter` bean
    (`@Transactional`, holds `ApplicationEventPublisher`), so there is no self-invocation; the
    handler calls it outside any transaction after the extractor returns. Inside the
-   transaction, after the lock, it re-checks that the document still exists through
-   `DocumentStore.find`; if not, it writes and publishes nothing.
+   transaction it takes `pg_advisory_xact_lock_shared(<namespace>, 0)`, then the per-document
+   lock (criterion 5), then re-checks that the document still exists through
+   `DocumentStore.find`; if not, it writes and publishes nothing. `RawCells.deleteAll()` takes
+   `pg_advisory_xact_lock(<namespace>, 0)` before deleting, so it waits for any writer that
+   already passed the re-check, and a writer that starts after it sees the document gone (the
+   delete-everything card deletes document rows and commits before calling `deleteAll()`).
 8. Given an interrupted handler thread or a call past its deadline (the worker timed it out),
    When the extractor returns, Then the handler checks the interrupt flag before calling the
    writer, writes nothing, restores the flag, and returns `internal_error`; a late commit for a
    job already marked failed cannot happen.
 9. Given the cells, Then before the transaction the handler rejects: an empty list, duplicate
    (page, section, row, col), page outside 1..50, row outside 0..9999, col outside 0..99, a
-   section not in `CellSection`, null or empty text, text over 2,000 characters, and text
-   containing U+0000. Rejection is `internal_error` with a fixed message.
+   section not in `CellSection`, a null cell, null or empty text, text over 2,000 characters,
+   text containing U+0000 or an unpaired surrogate, and a `bbox` with a NaN or infinite
+   component (`bbox` itself may be null). Rejection is `internal_error` with a fixed message.
 10. Given each outcome, Then the handler maps it as follows and keeps the previous rows on
     every failure:
 
@@ -107,7 +112,9 @@ that implements it is T-019.
     with that code, an unknown code is still rejected, and the design's section 8 list and any
     code list in `web` name it.
 12. Given `extract`'s public API, Then `RawCells.deleteAll()` removes every `raw_cell` row (for
-    the delete-everything card), implemented in `extract.internal`.
+    the delete-everything card), implemented in `extract.internal`. Given a writer paused after
+    its re-check, When the document row is deleted and `deleteAll()` runs, Then once the writer
+    finishes no row is left.
 13. Given any failure, including an extractor or listener exception whose message holds
     fixture cell text, Then no log line, exception message or logged cause carries cell text or
     a file name. The handler logs one line, `extraction finished` or `extraction failed`, with
@@ -116,9 +123,9 @@ that implements it is T-019.
 14. Given the jobs integration tests, Then they still load, because the real handler is
     registered only when `cairn.extract.handler-enabled` is true (default true) and
     `JobsIntegrationTest` and the other jobs test setups set it to false.
-15. Given no real `CellExtractor` yet, Then `UnavailableCellExtractor` (`@ConditionalOnMissingBean`
-    of `CellExtractor`) throws a fixed-message exception, so jobs fail as `internal_error` until
-    T-019 adds the real one. Between the two merges, uploads end with a failed extraction job;
+15. Given no real `CellExtractor` yet, Then `UnavailableCellExtractor`, a plain `@Component`,
+    throws a fixed-message exception, so jobs fail as `internal_error` until T-019 adds the real
+    one; T-019 deletes the placeholder and its test. Between the two merges, uploads end with a failed extraction job;
     this is accepted.
 
 ## Out of scope
@@ -190,7 +197,7 @@ record ExtractedCell(int page, CellSection section, int row, int col, String tex
 | `ExtractionJobConcurrencyIT` (two calls released by a latch; 20,000-cell set) | integration | 5 |
 | `ExtractionJobHandlerTest` (parameterized: mapping table, validation rules, interrupt) | unit | 8, 9, 10 |
 | `JobErrorCodeTest` (created), `JobQueueIT#decompressionLimitIsStoredAndNotRetried`, `#unknownErrorCodeIsRejected` | unit, integration | 11 |
-| `RawCellsIT#deleteAllRemovesEveryRow` | integration | 12 |
+| `RawCellsIT#deleteAllRemovesEveryRow`, `#deleteAllWaitsForAWriterPastItsRecheck` | integration | 7, 12 |
 | `LogPrivacyTest` extended: extractor and listener exceptions carrying fixture text | security | 13 |
 | existing jobs ITs (unchanged, still green) | integration | 14 |
 | `UnavailableCellExtractorTest` | unit | 15 |
@@ -201,7 +208,8 @@ record ExtractedCell(int page, CellSection section, int row, int col, String tex
 - Threats: TM-08 (no cell text in logs or errors).
 - Personal data: `raw_cell.raw_text` is document text and follows `data-and-privacy.md`. Test
   cells are obviously fake text. A late write after delete-everything is prevented by the
-  re-check in criterion 7 and the interrupt check in criterion 8.
+  shared and exclusive locks with the re-check (criteria 7 and 12) and the interrupt check
+  (criterion 8).
 
 ## Gates
 
