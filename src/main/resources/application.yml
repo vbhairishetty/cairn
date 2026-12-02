@@ -8,6 +8,12 @@ spring:
     # Single user, no login: no in-memory user and no generated password (design section 8).
     exclude:
       - org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+  mvc:
+    formcontent:
+      filter:
+        # Cairn takes JSON and multipart only. Boot's filter would read and decode a whole
+        # urlencoded PUT, PATCH or DELETE body before any security check (T-014).
+        enabled: false
   servlet:
     multipart:
       # Tomcat stops reading a file part past this size and the request gets a 413.
@@ -33,7 +39,8 @@ spring:
       - classpath:db/migration/jobs
 
 server:
-  # Local only by default (security rules); T-014 adds the startup check and tests.
+  # Local only by default (security rules). BindAddressCheck warns at startup when this is not a
+  # loopback address.
   address: 127.0.0.1
 
 cairn:
@@ -58,10 +65,9 @@ cairn:
 
 logging:
   level:
-    # This resolver logs a WARN that echoes the client's path value (T-013 security S3). The
-    # response body is unchanged. Lower this once T-014's MethodArgumentTypeMismatchException
-    # handler takes over that case.
-    org.springframework.web.servlet.mvc.support.DefaultHandlerExceptionResolver: ERROR
+    # Tomcat logs the raw value of an invalid Host header at INFO before any filter runs. The
+    # request is refused either way (T-014).
+    org.apache.coyote.http11.Http11Processor: WARN
     # Parser warnings can quote bytes from the document (TM-08).
     org.apache.pdfbox: OFF
     org.apache.fontbox: OFF

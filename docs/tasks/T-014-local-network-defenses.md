@@ -1,7 +1,7 @@
 ---
 id: T-014
 title: Add the local-network defenses: bind address, Host check, CSRF and security headers
-status: READY
+status: IN_REVIEW
 complexity: medium
 risk: medium
 agent: sde1-implementer
@@ -48,6 +48,21 @@ Design section 8 and `.claude/rules/security.md`:
 4. Given any response, Then the four security headers are present with the values above.
 5. Given `docs/threat-model.md`, Then TM-06, TM-07 and TM-11 are marked tested with their test
    names, and TM-07's status reflects that `ComposePortsTest` already exists (T-003).
+6. Given `GET /api/v1/jobs/not-a-uuid` (a `MethodArgumentTypeMismatchException`), Then the
+   response is a `400` problem detail with code `invalid_request` and fixed detail text, and the
+   client's value appears in neither the body's `detail` nor the logs. The
+   `DefaultHandlerExceptionResolver` log level is then lowered back from `ERROR` (it was raised
+   in T-015 only for this case). `ErrorResponseTest` covers it. (T-013 security S3.)
+7. Given the Host check, Then `HostHeaderSecurityTest` also covers `/api/v1/jobs/{id}` and
+   `/api/v1/documents`. (T-013 security S3.)
+8. Given any response, Then the `Content-Security-Policy` names no host other than `'self'` for
+   default-src, script-src, style-src, font-src, img-src and connect-src (TM-19, the header part
+   of `ExternalAssetsSecurityTest`; the template check comes with the dashboard card).
+9. Given the CSRF cookie, Then it is `SameSite=Strict`, `Path=/` and not `HttpOnly` (the
+   dashboard script must read it), and state-changing `/api/**` requests accept the token only
+   from the `X-XSRF-TOKEN` header, never from a form field or query parameter. (T-012 security S3.)
+
+Criteria 6 to 9 were added on 2026-12-01 by the director from earlier review notes.
 
 ## Out of scope
 

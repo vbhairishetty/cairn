@@ -3,7 +3,6 @@ package app.cairn.web.internal;
 import app.cairn.jobs.JobQueue;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,9 +24,7 @@ class JobController {
   ResponseEntity<?> status(@PathVariable UUID id) {
     return jobs.status(id)
         .<ResponseEntity<?>>map(view -> ResponseEntity.ok(JobStatusResponse.from(view)))
-        .orElseGet(() ->
-            ResponseEntity.of(
-                    ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "job not found"))
-                .build());
+        .orElseGet(
+            () -> Problems.response(HttpStatus.NOT_FOUND, Problems.NOT_FOUND, "job not found"));
   }
 }

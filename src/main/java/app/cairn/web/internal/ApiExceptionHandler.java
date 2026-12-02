@@ -51,6 +51,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
       problem.setProperty(Problems.CODE, Problems.codeFor(response.getStatusCode()));
       // Spring's own text can quote the path or the content type the client sent.
       problem.setDetail(Problems.detailFor(response.getStatusCode()));
+      Problems.withoutRequestPath(problem);
     }
     return response;
   }
