@@ -1,7 +1,7 @@
 ---
 id: T-014
 title: Add the local-network defenses: bind address, Host check, CSRF and security headers
-status: IN_REVIEW
+status: DONE
 complexity: medium
 risk: medium
 agent: sde1-implementer

@@ -22,10 +22,10 @@ cards (DRAFT to READY) in `/plan-day`.
 | T-011 | Reuse a verified Maven distribution in CI | sde1-implementer | DONE (PR #15) | T-010 |
 | T-012 | Upload endpoint with limits, generated storage and SHA-256 dedupe | sde2-implementer | DONE (PR #26) | T-003, T-005, T-013 |
 | T-013 | Job queue and worker with `SKIP LOCKED`, leases and retries | sde2-implementer | DONE (PR #18) | T-003 |
-| T-014 | Local-network defenses: bind address, Host check, CSRF and security headers | sde1-implementer | IN_REVIEW (PR #28) | T-012 |
+| T-014 | Local-network defenses: bind address, Host check, CSRF and security headers | sde1-implementer | DONE (PR #28) | T-012 |
 | T-015 | JSON logs with scrubbing and `LogPrivacyTest` | sde1-implementer | DONE (PR #19) | - |
 | T-016 | Replace the README and remove the Ollama exception from v0.1.0 | orchestrator | DONE (PR #20) | - |
-| T-017 | Fix the flaky `JobWorkerPauseIT` idle test | sde1-implementer | READY | - |
+| T-017 | Fix the flaky `JobWorkerPauseIT` idle test | sde1-implementer | IN_REVIEW (PR #29) | - |
 
 ## Day 2 onward
 
@@ -190,6 +190,10 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
 - From T-014 (review): `foreignHostPutWithAHugeFormBodyIsRefusedBeforeTheBodyIsRead` bounds bytes
   written at 8 MB (measured 2 to 4 MB on macOS); if it turns flaky on Linux CI, check the bound
   against socket buffer sizes before the code.
+- From T-017 (review R1): no test pins that `awaitIdle(Duration.ZERO)` returns false while a
+  job is running (a mutation making a zero timeout return true leaves every jobs IT green). Add
+  `awaitIdleWithZeroTimeoutReturnsFalseWhileAJobIsStillRunning` to `JobWorkerPauseIT`, ideally in
+  the delete-everything card, which relies on it.
 - After v0.1.0 (director, 2026-12-01): upgrade Spring Boot 4.1.3 to 4.2.x and Spring Modulith
   2.1.3 to 2.2.x together in one card (Modulith 2.2 is built against Boot 4.2), with full
   review and an ADR 0005 and `CLAUDE.md` update (Dependabot #25 and #23 closed); upgrade the
