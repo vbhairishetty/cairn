@@ -28,7 +28,7 @@ cards (DRAFT to READY) in `/plan-day`.
 | T-017 | Fix the flaky `JobWorkerPauseIT` idle test | sde1-implementer | DONE (PR #29) | - |
 | T-018 | Store raw cells and publish `CellsExtracted` from the extraction job | sde2-implementer | READY | - |
 | T-019 | Extract text lines from PDFs in an isolated child process | sde2-implementer | READY | T-018, T-020 |
-| T-020 | Aetna and Premera SBC fixtures, CI fetch, no-PDF guard | sde1-implementer | IN_PROGRESS | - |
+| T-020 | Aetna and Premera SBC fixtures, CI fetch, no-PDF guard | sde1-implementer | IN_REVIEW (PR #30) | - |
 | T-021 | Hand-checked golden files for the Aetna and Premera SBCs | orchestrator | READY | T-020 |
 | T-022 | Make the foreign-host large-body test independent of socket buffers | sde1-implementer | READY | - |
 

@@ -1,7 +1,7 @@
 ---
 id: T-020
 title: Add Aetna and Premera SBC fixtures, fetch them in CI, and guard against committed PDFs
-status: IN_PROGRESS
+status: IN_REVIEW
 complexity: medium
 risk: medium
 agent: sde1-implementer
