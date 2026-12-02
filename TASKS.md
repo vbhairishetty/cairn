@@ -30,6 +30,7 @@ cards (DRAFT to READY) in `/plan-day`.
 | T-019 | Extract text lines from PDFs in an isolated child process | sde2-implementer | READY | T-018, T-020 |
 | T-020 | Aetna and Premera SBC fixtures, CI fetch, no-PDF guard | sde1-implementer | IN_PROGRESS | - |
 | T-021 | Hand-checked golden files for the Aetna and Premera SBCs | orchestrator | READY | T-020 |
+| T-022 | Make the foreign-host large-body test independent of socket buffers | sde1-implementer | READY | - |
 
 ## Day 2 onward
 
