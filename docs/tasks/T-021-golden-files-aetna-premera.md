@@ -1,7 +1,7 @@
 ---
 id: T-021
 title: Write hand-checked golden files for the Aetna and Premera SBCs
-status: DRAFT
+status: READY
 complexity: medium
 risk: medium
 agent: orchestrator
