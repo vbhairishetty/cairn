@@ -36,6 +36,9 @@ inserted into SQL, HTML, shell commands or prompts without the controls below.
   for a fixed locale, stdin is closed, stderr is discarded, stdout is read up to a fixed size,
   parsed against an allowlist and never logged, and the process is killed at its time limit
   (director, 2026-11-30).
+  The extraction child (`TextExtractorMain`, T-019) follows the same rules, except that its
+  stdout carries extracted cell text as JSON lines, capped in size and count, validated field
+  by field, stored only in `raw_cell` and never logged (director, 2026-12-02).
 - Prompts: document text goes into a clearly delimited data section of the prompt with an
   instruction that it is data. Answers are checked after generation (see `ai-features.md`).
 
