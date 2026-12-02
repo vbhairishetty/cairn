@@ -22,10 +22,10 @@ rewritten except to correct a factual error.
 
 | Measure | Count |
 | --- | --- |
-| Tasks merged | 15 |
-| Review rounds (total) | 49 |
-| Reviewer findings (High / Medium / Low) | 4 / 41 / 142 |
-| Security findings (High / Medium / Low) | 2 / 16 / 71 |
+| Tasks merged | 16 |
+| Review rounds (total) | 52 |
+| Reviewer findings (High / Medium / Low) | 4 / 43 / 150 |
+| Security findings (High / Medium / Low) | 2 / 17 / 76 |
 | Agent outputs rejected by the orchestrator | 1 |
 | CI failures after local gates passed | 5 |
 
@@ -511,3 +511,33 @@ rewritten except to correct a factual error.
   private, which broke dependency review and CodeQL until it was made public again.
 - Interview note: "The bomb kept winning until the defense stopped trying to recognize it and
   simply ran the parser somewhere it could not hurt anything."
+
+### T-014: Add local-network defenses: Host check, cookie CSRF, security headers, bind warning (2026-12-01)
+- Pull request: https://github.com/vbhairishetty/cairn/pull/28
+- Implementer: sde1-implementer (Sonnet); rounds: 3
+- Most important finding (security, round 2 Medium R1): Spring Boot's form content filter read
+  the whole body of PUT, PATCH and DELETE urlencoded requests before the Host check, with no cap.
+  A rebinding page's 300 MB PUT with a foreign Host was read in full (heap +2.1 GB) before the
+  421. Fixed by turning that filter off (Cairn takes only JSON and multipart) and making the
+  Host check the first servlet filter; a 200 MB foreign-Host body is now refused after about
+  3 MB read.
+- Reviewer findings: 0 High, 2 Medium, 8 Low. Round 1: responses from the error dispatch
+  (firewall rejections, `TRACE`) had no security headers and skipped the Host check, which the
+  MockMvc header test could not see (found independently by security as S1); and the
+  bind-warning test registered its own bean, so deleting the app's wiring left it green. Lows
+  in rounds 2 and 3 were tests that a mutation did not fail (`@Import` hiding a missing
+  `@Configuration`, Tomcat logging only its first parse error at INFO, a rejection handler no
+  test could tell apart from the error page) and stale threat-model wording.
+- Security findings: 0 High, 1 Medium, 5 Low. Lows: the error-dispatch headers (S1), the job
+  404 echoing its path without a code, form-field CSRF tokens outside `/api` (for the
+  dashboard card), an incomplete residual list, and no test pinning the Host check as the
+  first filter (in TASKS.md).
+- Rejected: nothing. The orchestrator fixed the last threat-model wording (N1) itself after
+  both approvals, as a docs-only change, and said so in the hand-off.
+- CI: passed first time.
+- Director decisions: four earlier review notes added to the card (type-mismatch problem
+  detail, Host-check coverage of the jobs path, the TM-19 'self'-only CSP, SameSite=Strict and
+  header-only CSRF on `/api/**`); T-017 approved; Boot 4.2, Modulith 2.2 and Maven 3.10
+  deferred until after v0.1.0, with the Dependabot pull requests closed.
+- Interview note: "The Host check was first in the security chain, and that was the problem:
+  a filter in front of the chain read the attacker's body before anyone asked who it was for."
