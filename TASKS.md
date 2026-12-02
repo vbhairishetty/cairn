@@ -25,7 +25,12 @@ cards (DRAFT to READY) in `/plan-day`.
 | T-014 | Local-network defenses: bind address, Host check, CSRF and security headers | sde1-implementer | DONE (PR #28) | T-012 |
 | T-015 | JSON logs with scrubbing and `LogPrivacyTest` | sde1-implementer | DONE (PR #19) | - |
 | T-016 | Replace the README and remove the Ollama exception from v0.1.0 | orchestrator | DONE (PR #20) | - |
-| T-017 | Fix the flaky `JobWorkerPauseIT` idle test | sde1-implementer | IN_REVIEW (PR #29) | - |
+| T-017 | Fix the flaky `JobWorkerPauseIT` idle test | sde1-implementer | DONE (PR #29) | - |
+| T-018 | Store raw cells and publish `CellsExtracted` from the extraction job | sde2-implementer | READY | - |
+| T-019 | Extract text lines from PDFs in an isolated child process | sde2-implementer | READY | T-018, T-020 |
+| T-020 | Aetna and Premera SBC fixtures, CI fetch, no-PDF guard | sde1-implementer | IN_REVIEW (PR #30) | - |
+| T-021 | Hand-checked golden files for the Aetna and Premera SBCs | orchestrator | READY | T-020 |
+| T-022 | Make the foreign-host large-body test independent of socket buffers | sde1-implementer | READY | - |
 
 ## Day 2 onward
 
@@ -194,6 +199,30 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
   job is running (a mutation making a zero timeout return true leaves every jobs IT green). Add
   `awaitIdleWithZeroTimeoutReturnsFalseWhileAJobIsStillRunning` to `JobWorkerPauseIT`, ideally in
   the delete-everything card, which relies on it.
+- Engine card (director, 2026-12-02, answers the T-006 R2 question above): when an SBC does not
+  print `er_physician`, price it with the `er_facility` rule and label the result as an
+  assumption, so the plan can still be ranked in the High scenario and with `--er`. Update the
+  design's scenario and CLI lines in that card.
+- Table-reading cards (director, 2026-12-02: no Tabula; read columns from PDFBox 3 text
+  positions, optionally with ruling lines from a non-rendering `PDFGraphicsStreamEngine`; record
+  it in an ADR and drop Tabula from `CLAUDE.md` and the design). Split into three cards, each
+  run in the T-019 child: (1) sections and `not_an_sbc` by the design's 2-of-3 heading rule,
+  with sections as vertical regions carried across pages; (2) services-table rows and columns on
+  Kaiser, with a written row rule (what starts a row, what is a wrapped line), column bounds
+  from header cell extents with a tolerance, and a defined failure for an unreadable layout;
+  (3) page stitching and the Aetna and Premera fixtures, after T-021. The 2026-12-02 readiness
+  review of the first draft (D1 to D17) lists the edge cases: centered and wrapped headers, one
+  or three network columns, repeated medical-event cells and their bbox, `end_page` for split
+  cells, global `row_idx`, footers, coverage examples printed side by side, pathological word
+  lists, and assertions on (page, row label, column, text) tuples instead of bare text.
+- Delete-everything card (T-019): also clear leftover `extract-*.part` files in the
+  `cairn.extract.work-dir` folder, and call `RawCells.deleteAll()` (T-018).
+- From T-020 (reviews, Low): in `FixturePdfNotTrackedSecurityTest`, exempt the backticked
+  marker occurrence in `.claude/rules/security.md` instead of the whole path (S9, with
+  `allowlistedRulesFileReplacedByAPdfIsCaught`); reject curl's `--follow` (curl 8.16+) in
+  `redirectFlags` (S10); the CI fixture fetch has no retry (R4, accepted for now); the guard needs
+  a `.git` checkout (S3, for the Docker card); the `jqwik-ban` job's `./mvnw test` has no fetch
+  step, so T-019 and T-021 tests that need PDFs must handle it (S4).
 - After v0.1.0 (director, 2026-12-01): upgrade Spring Boot 4.1.3 to 4.2.x and Spring Modulith
   2.1.3 to 2.2.x together in one card (Modulith 2.2 is built against Boot 4.2), with full
   review and an ADR 0005 and `CLAUDE.md` update (Dependabot #25 and #23 closed); upgrade the

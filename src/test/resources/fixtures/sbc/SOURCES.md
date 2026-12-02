@@ -61,3 +61,41 @@ file records it as a copay.
 | Every value against the page images (30 service rows x 2 networks, 4 limits, 3 coverage examples, header) | Orchestrator | 2026-11-30 | All values match. All 130 `source.text` values are found in the PDFBox text (the two page-spanning cells checked half by half). The file validates against `cairn-plan-v1.json` (Draft 2020-12, checked locally with `jsonschema` 4.23.0; eight deliberately broken copies are rejected) |
 | Ten values re-checked against the PDF (p1 plan type and out-of-pocket, p2 preventive, generic_rx, out-of-network ER and the ER note to p3, p3 out-of-network ambulance and the habilitation note to p4, p4 DME, p6 fracture and baby totals) | Independent reviewer | 2026-11-30 | All ten match; all 30 rows present for both networks |
 | Five values spot-checked against the PDF (p1 out-of-pocket limit, p2 emergency room care both networks, p3 hospital facility fee, p4 durable medical equipment, p6 Peg's copayments, limits and total) | Director | 2026-11-30 | All five match |
+
+## aetna-seattle-most-preventive-2026.pdf
+
+| Field | Value |
+| --- | --- |
+| Plan | THE CITY OF SEATTLE - MOST CITY: Aetna Choice POS II - Preventive Plan, coverage period 01/01/2026 – 12/31/2026 |
+| Publisher | City of Seattle, Human Resources (Benefits); plan administered by Aetna |
+| Source URL | https://www.seattle.gov/documents/Departments/HumanResources/Benefits/Aetna/2026_MOST_Preventive_SBC.pdf |
+| SHA-256 | `76fafe6a8e4d455e616ad4bd2bfce1b53558be037df9e56c8d889eb57c723291` |
+| Size and pages | 899,605 bytes, 10 pages: the SBC is pages 1 to 7, pages 8 to 10 are accessibility and language-assistance notices; not encrypted, text layer present |
+| Fetched | 2026-12-02 (opened with PDFBox 3.0.8 in a throwaway JVM) |
+| Personal data | None. It is the blank plan summary an employer publishes for all employees: no member name, ID, address or claims |
+| Golden file | added in T-021 |
+
+### Checks
+
+| Check | Who | When | Result |
+| --- | --- | --- | --- |
+| No member data (PDFBox 3.0.8 text and metadata scan; no form fields, no member identifiers) | Independent reviewer and security reviewer | 2026-12-02 | None found |
+
+## premera-standard-ppo-2026.pdf
+
+| Field | Value |
+| --- | --- |
+| Plan | Premera Blue Cross: Standard PPO, beginning on or after 01/01/2026 |
+| Publisher | Premera Blue Cross |
+| Source URL | https://www.premera.com/documents/053632_2026.pdf |
+| SHA-256 | `51e1704958c19fd43ee1f36916ab08989fa4185d0659c2918e6ffa4036cf57ed` |
+| Size and pages | 1,325,804 bytes, 7 pages: the SBC is pages 1 to 6, page 7 is a nondiscrimination notice; not encrypted, text layer present. The PDF title metadata says "Standard PPO SBC SEBB" (Washington school employees' plan) while page 1 says "Premera Blue Cross: Standard PPO" |
+| Fetched | 2026-12-02 (opened with PDFBox 3.0.8 in a throwaway JVM) |
+| Personal data | None. It is the blank plan summary the insurer publishes for all members: no member name, ID, address or claims |
+| Golden file | added in T-021 |
+
+### Checks
+
+| Check | Who | When | Result |
+| --- | --- | --- | --- |
+| No member data (PDFBox 3.0.8 text and metadata scan; no form fields, no member identifiers) | Independent reviewer and security reviewer | 2026-12-02 | None found |
