@@ -190,6 +190,10 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
 - From T-014 (review): `foreignHostPutWithAHugeFormBodyIsRefusedBeforeTheBodyIsRead` bounds bytes
   written at 8 MB (measured 2 to 4 MB on macOS); if it turns flaky on Linux CI, check the bound
   against socket buffer sizes before the code.
+- From T-017 (review R1): no test pins that `awaitIdle(Duration.ZERO)` returns false while a
+  job is running (a mutation making a zero timeout return true leaves every jobs IT green). Add
+  `awaitIdleWithZeroTimeoutReturnsFalseWhileAJobIsStillRunning` to `JobWorkerPauseIT`, ideally in
+  the delete-everything card, which relies on it.
 - After v0.1.0 (director, 2026-12-01): upgrade Spring Boot 4.1.3 to 4.2.x and Spring Modulith
   2.1.3 to 2.2.x together in one card (Modulith 2.2 is built against Boot 4.2), with full
   review and an ADR 0005 and `CLAUDE.md` update (Dependabot #25 and #23 closed); upgrade the
