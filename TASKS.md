@@ -217,6 +217,12 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
   lists, and assertions on (page, row label, column, text) tuples instead of bare text.
 - Delete-everything card (T-019): also clear leftover `extract-*.part` files in the
   `cairn.extract.work-dir` folder, and call `RawCells.deleteAll()` (T-018).
+- From T-020 (reviews, Low): in `FixturePdfNotTrackedSecurityTest`, exempt the backticked
+  marker occurrence in `.claude/rules/security.md` instead of the whole path (S9, with
+  `allowlistedRulesFileReplacedByAPdfIsCaught`); reject curl's `--follow` (curl 8.16+) in
+  `redirectFlags` (S10); the CI fixture fetch has no retry (R4, accepted for now); the guard needs
+  a `.git` checkout (S3, for the Docker card); the `jqwik-ban` job's `./mvnw test` has no fetch
+  step, so T-019 and T-021 tests that need PDFs must handle it (S4).
 - After v0.1.0 (director, 2026-12-01): upgrade Spring Boot 4.1.3 to 4.2.x and Spring Modulith
   2.1.3 to 2.2.x together in one card (Modulith 2.2 is built against Boot 4.2), with full
   review and an ADR 0005 and `CLAUDE.md` update (Dependabot #25 and #23 closed); upgrade the
