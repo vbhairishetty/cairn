@@ -33,7 +33,11 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 /** Runs the real background scheduler with a short poll interval and the system clock. */
 @SpringBootTest(
     classes = CairnApplication.class,
-    properties = {"cairn.jobs.worker-enabled=true", "cairn.jobs.poll-interval=50ms"})
+    properties = {
+      "cairn.jobs.worker-enabled=true",
+      "cairn.jobs.poll-interval=50ms",
+      "cairn.extract.handler-enabled=false"
+    })
 @Import({TestcontainersConfiguration.class, JobWorkerPauseIT.GateConfiguration.class})
 class JobWorkerPauseIT {
 

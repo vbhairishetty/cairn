@@ -6,6 +6,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import app.cairn.common.Money;
 import app.cairn.common.SourceRef;
+import app.cairn.documents.DocumentKind;
+import app.cairn.documents.DocumentStore;
+import app.cairn.documents.DocumentsTestConfiguration;
+import app.cairn.documents.StoreResult;
+import app.cairn.documents.SyntheticPdfs;
+import app.cairn.extract.internal.CellsExtractedProbe;
+import app.cairn.extract.internal.ExtractTestConfiguration;
+import app.cairn.extract.internal.ScriptedCellExtractor;
+import app.cairn.jobs.JobErrorCode;
+import app.cairn.jobs.JobHandler;
+import app.cairn.jobs.JobOutcome;
+import app.cairn.jobs.JobType;
+import java.io.ByteArrayInputStream;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,13 +45,21 @@ import org.springframework.web.context.WebApplicationContext;
     classes = CairnApplication.class,
     // A property no other test sets gives this class its own context, so startup logs are scanned.
     properties = "cairn.test.log-privacy=true")
-@Import(TestcontainersConfiguration.class)
+@Import({
+  TestcontainersConfiguration.class,
+  DocumentsTestConfiguration.class,
+  ExtractTestConfiguration.class
+})
 @ExtendWith(OutputCaptureExtension.class)
 class LogPrivacyTest {
 
   private static final Logger LOG = LoggerFactory.getLogger("app.cairn.LogPrivacyTest");
 
   @Autowired private WebApplicationContext webContext;
+  @Autowired private DocumentStore documents;
+  @Autowired private List<JobHandler> handlers;
+  @Autowired private ScriptedCellExtractor extractor;
+  @Autowired private CellsExtractedProbe probe;
 
   @Test
   void noPersonalValueDocumentTextOrRecordFormReachesTheConsole(CapturedOutput output)
@@ -68,6 +89,37 @@ class LogPrivacyTest {
 
     List<String> found = LogPrivacyScan.offences(output.getAll());
     assertThat(found).as("values found in the logs, by name").isEmpty();
+  }
+
+  @Test
+  void extractorAndListenerExceptionsCarryingDocumentTextNeverReachTheLogs(CapturedOutput output) {
+    UUID documentId = storeSyntheticDocument();
+    JobHandler extract =
+        handlers.stream().filter(h -> h.type() == JobType.EXTRACT).findFirst().orElseThrow();
+    extractor.throwWith(firstDocumentValue());
+    JobOutcome extractorFailed = extract.handle(documentId);
+    extractor.returnOneCell(firstDocumentValue());
+    probe.throwWith(firstDocumentValue());
+    JobOutcome listenerFailed;
+    try {
+      listenerFailed = extract.handle(documentId);
+    } finally {
+      extractor.reset();
+      probe.reset();
+    }
+
+    assertThat(extractorFailed).isEqualTo(JobOutcome.failure(JobErrorCode.INTERNAL_ERROR));
+    assertThat(listenerFailed).isEqualTo(JobOutcome.failure(JobErrorCode.INTERNAL_ERROR));
+    assertThat(output.getAll()).as("the handler logged").contains("extraction failed");
+    assertThat(LogPrivacyScan.offences(output.getAll()))
+        .as("values found in the logs, by name")
+        .isEmpty();
+  }
+
+  private UUID storeSyntheticDocument() {
+    byte[] pdf = SyntheticPdfs.withPages(1);
+    StoreResult result = documents.store(DocumentKind.SBC, new ByteArrayInputStream(pdf));
+    return ((StoreResult.Stored) result).document().id();
   }
 
   // Each call is something code must not do. The scrubber is the fallback under test.

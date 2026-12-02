@@ -34,9 +34,11 @@ spring:
     schemas:
       - documents
       - jobs
+      - extract
     locations:
       - classpath:db/migration/documents
       - classpath:db/migration/jobs
+      - classpath:db/migration/extract
 
 server:
   # Local only by default (security rules). BindAddressCheck warns at startup when this is not a
@@ -62,6 +64,11 @@ cairn:
     # Heap limit of the separate Java process that opens each PDF; a file that needs more is
     # refused.
     inspector-max-heap: 256MB
+
+  extract:
+    # Registers the extraction job handler. Tests that bring their own handler for extract jobs
+    # turn it off, since the worker refuses two handlers for one type.
+    handler-enabled: true
 
 logging:
   level:
