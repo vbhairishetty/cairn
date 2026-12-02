@@ -9,7 +9,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -20,7 +22,13 @@ import org.junit.jupiter.api.io.TempDir;
 class FixturePdfNotTrackedSecurityTest {
 
   private static final String PDF_PATHSPEC = ":(icase)*.pdf";
-  private static final String MAGIC = "%PDF-";
+  // Built in two parts so this file does not contain the marker itself.
+  private static final String MAGIC = "%PDF" + "-";
+  private static final Pattern NUL = Pattern.compile("\0");
+  // Text that names the marker in its first 1 KB (the upload rule); it is not a PDF.
+  private static final Set<String> HEADER_ALLOWLIST = Set.of(".claude/rules/security.md");
+  // The repository tracks no binary file today.
+  private static final Set<String> BINARY_ALLOWLIST = Set.of();
   private static final int HEADER_WINDOW = 1024;
 
   @TempDir Path dir;
@@ -35,6 +43,11 @@ class FixturePdfNotTrackedSecurityTest {
   @Test
   void noTrackedFileIsAPdfUnderAnotherName() throws Exception {
     assertThat(trackedFilesWithPdfHeader(Path.of("").toAbsolutePath())).isEmpty();
+  }
+
+  @Test
+  void noTrackedFileIsBinaryOutsideTheAllowlist() throws Exception {
+    assertThat(trackedBinaryFiles(Path.of("").toAbsolutePath())).isEmpty();
   }
 
   @Test
@@ -53,30 +66,88 @@ class FixturePdfNotTrackedSecurityTest {
   @Test
   void theCheckCatchesAPdfRenamedToAnotherExtension() throws Exception {
     git(dir, "init", "--quiet");
-    Files.writeString(dir.resolve("renamed.bin"), "%PDF-1.7\nsynthetic body\n");
+    Files.writeString(dir.resolve("renamed.bin"), MAGIC + "1.7\nsynthetic body\n");
     Files.writeString(dir.resolve("notes.txt"), "plain synthetic text\n");
     git(dir, "add", "renamed.bin", "notes.txt");
 
     assertThat(trackedFilesWithPdfHeader(dir)).containsExactly("renamed.bin");
   }
 
-  // A file counts when the PDF marker sits at the start of a line in its first 1 KB.
+  @Test
+  void theCheckCatchesAPdfWithANonAsciiName() throws Exception {
+    git(dir, "init", "--quiet");
+    String name = "r\u00e9sum\u00e9.bin";
+    Files.writeString(dir.resolve(name), MAGIC + "1.7\nsynthetic body\n");
+    git(dir, "add", name);
+
+    assertThat(trackedFilesWithPdfHeader(dir)).hasSize(1);
+  }
+
+  @Test
+  void theCheckCatchesABomPrefixedPdf() throws Exception {
+    git(dir, "init", "--quiet");
+    byte[] body = (MAGIC + "1.7\nsynthetic body\n").getBytes(StandardCharsets.ISO_8859_1);
+    byte[] bom = {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF};
+    Files.write(dir.resolve("bom.bin"), concat(bom, body));
+    git(dir, "add", "bom.bin");
+
+    assertThat(trackedFilesWithPdfHeader(dir)).containsExactly("bom.bin");
+  }
+
+  @Test
+  void theCheckCatchesAPdfWithJunkBytesBeforeTheHeader() throws Exception {
+    git(dir, "init", "--quiet");
+    byte[] junk = new byte[2000];
+    byte[] body = (MAGIC + "1.7\nsynthetic body\n").getBytes(StandardCharsets.ISO_8859_1);
+    Files.write(dir.resolve("junk.bin"), concat(junk, body));
+    git(dir, "add", "junk.bin");
+
+    assertThat(trackedFilesWithPdfHeader(dir)).isEmpty();
+    assertThat(trackedBinaryFiles(dir)).containsExactly("junk.bin");
+  }
+
+  private static byte[] concat(byte[] first, byte[] second) {
+    byte[] all = new byte[first.length + second.length];
+    System.arraycopy(first, 0, all, 0, first.length);
+    System.arraycopy(second, 0, all, first.length, second.length);
+    return all;
+  }
+
+  // Tracked files that hold the PDF marker anywhere in their first 1 KB. Paths come from
+  // `ls-files -z`, so non-ASCII names are not quoted.
   private static List<String> trackedFilesWithPdfHeader(Path repoDir) throws Exception {
     List<String> found = new ArrayList<>();
-    for (String name : git(repoDir, "ls-files").split("\n")) {
-      if (name.isBlank()) {
+    for (String name : NUL.split(git(repoDir, "ls-files", "-z"))) {
+      if (name.isEmpty()) {
         continue;
       }
       Path file = repoDir.resolve(name);
-      if (!Files.isRegularFile(file)) {
+      // Skipped on purpose: allowlisted text, and a symlink (it holds a path, not content).
+      if (HEADER_ALLOWLIST.contains(name) || Files.isSymbolicLink(file)) {
         continue;
       }
+      assertThat(Files.isRegularFile(file)).as("tracked path is a regular file").isTrue();
       byte[] head;
       try (InputStream in = Files.newInputStream(file)) {
         head = in.readNBytes(HEADER_WINDOW);
       }
-      String text = new String(head, StandardCharsets.ISO_8859_1);
-      if (text.startsWith(MAGIC) || text.contains("\n" + MAGIC) || text.contains("\r" + MAGIC)) {
+      if (new String(head, StandardCharsets.ISO_8859_1).contains(MAGIC)) {
+        found.add(name);
+      }
+    }
+    return found;
+  }
+
+  // Tracked files that git treats as binary (index state "i/-text"), minus the allowlist.
+  private static List<String> trackedBinaryFiles(Path repoDir) throws Exception {
+    List<String> found = new ArrayList<>();
+    for (String entry : NUL.split(git(repoDir, "ls-files", "-z", "--eol"))) {
+      if (entry.isEmpty()) {
+        continue;
+      }
+      int tab = entry.indexOf('\t');
+      String name = entry.substring(tab + 1);
+      if (entry.startsWith("i/-text") && !BINARY_ALLOWLIST.contains(name)) {
         found.add(name);
       }
     }

@@ -142,8 +142,30 @@ class FetchSbcFixturesScriptTest {
     assertThat(args).containsSequence("--proto", "=https");
     assertThat(args).containsSequence("--max-filesize", "10485760");
     assertThat(args).contains("--max-time");
-    assertThat(args).doesNotContain("-L", "--location");
+    assertThat(redirectFlags(args)).isEmpty();
     assertThat(args.getLast()).isEqualTo(GOOD_URL);
+  }
+
+  @ParameterizedTest(name = "mutant {0} is seen as a redirect flag")
+  @CsvSource({"-L", "-fsSL", "--location", "--location-trusted"})
+  void redirectFlagInAnySpellingIsRejected(String flag) throws Exception {
+    Path script = repo.resolve("scripts/fixtures/fetch-sbc-fixtures.sh");
+    String original = Files.readString(script);
+    assertThat(original).contains("curl -q --fail");
+    Files.writeString(script, original.replace("curl -q --fail", "curl -q " + flag + " --fail"));
+    Files.writeString(manifest, line(sha(BODY), "a.pdf", GOOD_URL) + "\n");
+
+    run();
+
+    assertThat(redirectFlags(Files.readAllLines(repo.resolve("curl-args.txt")))).isNotEmpty();
+  }
+
+  // Any long option starting with --location, or any short-option group that contains L.
+  private static List<String> redirectFlags(List<String> args) {
+    return args.stream()
+        .filter(
+            arg -> arg.startsWith("--location") || (arg.matches("-[^-].*") && arg.contains("L")))
+        .toList();
   }
 
   @ParameterizedTest(name = "name {0} is rejected")
