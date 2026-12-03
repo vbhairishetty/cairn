@@ -1,7 +1,7 @@
 ---
 id: T-019
 title: Extract text lines from PDFs in an isolated child process
-status: READY
+status: IN_PROGRESS
 complexity: high
 risk: high
 agent: sde2-implementer

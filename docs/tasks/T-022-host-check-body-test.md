@@ -1,7 +1,7 @@
 ---
 id: T-022
 title: Make the foreign-host large-body test independent of socket buffers
-status: IN_REVIEW
+status: DONE
 complexity: low
 risk: low
 agent: sde1-implementer

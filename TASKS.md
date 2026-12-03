@@ -27,11 +27,12 @@ cards (DRAFT to READY) in `/plan-day`.
 | T-016 | Replace the README and remove the Ollama exception from v0.1.0 | orchestrator | DONE (PR #20) | - |
 | T-017 | Fix the flaky `JobWorkerPauseIT` idle test | sde1-implementer | DONE (PR #29) | - |
 | T-018 | Store raw cells and publish `CellsExtracted` from the extraction job | sde2-implementer | DONE (PR #31) | - |
-| T-019 | Extract text lines from PDFs in an isolated child process | sde2-implementer | READY | T-018, T-020 |
+| T-019 | Extract text lines from PDFs in an isolated child process | sde2-implementer | IN_PROGRESS | T-018, T-020 |
 | T-020 | Aetna and Premera SBC fixtures, CI fetch, no-PDF guard | sde1-implementer | DONE (PR #30) | - |
 | T-021 | Hand-checked golden files for the Aetna and Premera SBCs | orchestrator | DONE (PR #33) | T-020, T-023 |
-| T-022 | Make the foreign-host large-body test independent of socket buffers | sde1-implementer | IN_REVIEW (PR #34) | - |
+| T-022 | Make the foreign-host large-body test independent of socket buffers | sde1-implementer | DONE (PR #34) | - |
 | T-023 | Plan format version 2: pharmacy limits and open-ended coverage periods | sde1-implementer | DONE (PR #32) | - |
+| T-025 | Bound every request in the upload-limits test and confirm the parse time limit under load | sde1-implementer | READY | - |
 
 ## Day 2 onward
 
@@ -203,7 +204,7 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
   Host POST variants with multipart and JSON bodies; `RawHttp.parse("")` should fail with "no
   response" instead of an index error. (Replaces the T-014 byte-bound note; T-022 removed that
   test.)
-- Proposed card (T-022 review, director to approve): `UploadLimitsSecurityTest` bomb spelling
+- T-025 (approved 2026-12-03): `UploadLimitsSecurityTest` bomb spelling
   `SPACE_BEFORE_LINE_FEED` timed out once after 198 s under load (2026-12-03) although the parse
   limit is 30 s; give every request in the class a timeout, repeat the spelling under CPU
   oversubscription, record server-side time to answer, and decide whether the 30 s limit held.
