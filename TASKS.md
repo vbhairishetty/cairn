@@ -30,7 +30,7 @@ cards (DRAFT to READY) in `/plan-day`.
 | T-019 | Extract text lines from PDFs in an isolated child process | sde2-implementer | READY | T-018, T-020 |
 | T-020 | Aetna and Premera SBC fixtures, CI fetch, no-PDF guard | sde1-implementer | DONE (PR #30) | - |
 | T-021 | Hand-checked golden files for the Aetna and Premera SBCs | orchestrator | DONE (PR #33) | T-020, T-023 |
-| T-022 | Make the foreign-host large-body test independent of socket buffers | sde1-implementer | IN_PROGRESS | - |
+| T-022 | Make the foreign-host large-body test independent of socket buffers | sde1-implementer | IN_REVIEW (PR #34) | - |
 | T-023 | Plan format version 2: pharmacy limits and open-ended coverage periods | sde1-implementer | DONE (PR #32) | - |
 
 ## Day 2 onward
