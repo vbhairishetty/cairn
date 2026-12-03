@@ -109,12 +109,50 @@ a bad date.
 | Size and pages | 899,605 bytes, 10 pages: the SBC is pages 1 to 7, pages 8 to 10 are accessibility and language-assistance notices; not encrypted, text layer present |
 | Fetched | 2026-12-02 (opened with PDFBox 3.0.8 in a throwaway JVM) |
 | Personal data | None. It is the blank plan summary an employer publishes for all employees: no member name, ID, address or claims |
-| Golden file | added in T-021 |
+| Golden file | `aetna-seattle-most-preventive-2026.golden.json`, format `src/main/resources/schema/cairn-plan-v2.json` |
+
+
+### How the golden file was made
+
+- Cell text was read from page images rendered by Apache PDFBox 3.0.8 (110 dpi) and checked
+  against PDFBox's text extraction: every `source.text` and `limits_note.text` is found in the
+  page's extracted text after collapsing whitespace. The Kaiser conventions apply (lines joined
+  by single spaces, nothing else changed), so a word broken without a hyphen keeps the space
+  ("maximum/prescripti on"), and a hyphen at a line end keeps it ("non- emergency").
+- Format: plan format v2 (`cairn-plan-v2.json`, T-023).
+- Types follow the section 3 grammar with the director's spelling variants (2026-12-02):
+  "doesn't" for "does not", a comma for a semicolon, "+" for plus, and "N% coinsurance after $X
+  copay" as `copay_plus_coinsurance`. A cell with extra conditions, a split by setting
+  (office or facility, outpatient or inpatient, hospital-based or freestanding, retail or mail),
+  or a minimum and maximum is `unparsed`, never mapped to a guess.
+- "Emergency room care" maps to `er_facility`; `er_physician` is listed in `not_printed`
+  (director, 2026-11-30). A limitations cell that says "None" or is empty is `limits_note: null`;
+  a note that spans several rows is repeated on each.
+- Networks: "In-Network Provider" is `in_network`, "Out-of-Network Provider" is `out_of_network`.
+- Insurer: the SBC prints the Aetna logo as an image and no underwriter sentence, so `insurer` is
+  "Aetna" with the plan-name line as its source.
+- The out-of-pocket cell prints a separate "Prescription drugs: Individual $1,200 / Family
+  $3,600" limit, recorded as `rx_oop_max` in network (prescriptions are not covered out of
+  network).
+
+### Cells the grammar does not cover (for the parser and prescription grammar cards)
+
+| Service | Network | Page | Cell text |
+| --- | --- | --- | --- |
+| `generic_rx` | in | 2 | 30% coinsurance with minimum & maximum/prescripti on, deductible doesn't apply: $10 minimum & $100 maximum (retail), $20 minimum & $200 maximum (mail order) |
+| `preferred_brand_rx`, `non_preferred_brand_rx` | in | 3 | 40% coinsurance with minimum & maximum/prescripti on, deductible doesn't apply: $10 minimum & $100 maximum (retail), $20 minimum & $200 maximum (mail order) |
+| `specialty_rx` | in | 3 | Applicable cost as noted above for generic or brand drugs |
+| `mental_health_outpatient` | both | 4 | Office: $15 copay/visit, deductible doesn't apply: other outpatient services: no charge |
+| `childbirth_facility` | both | 4 | 10% (in) or 40% (out) coinsurance after $200 copay/ stay, deductible doesn't apply; copay waived for newborn hospital expenses |
+
+Coverage examples that use these rows: managing diabetes (prescriptions) and having a baby
+(childbirth facility).
 
 ### Checks
 
 | Check | Who | When | Result |
 | --- | --- | --- | --- |
+| Every value against the page images (30 service rows x 2 networks, limits, 3 coverage examples, header); every source text found in PDFBox text; validates against `cairn-plan-v2.json` (`jsonschema` 4.23.0) | Orchestrator | 2026-12-03 | All values match; 128 source texts found; VALID |
 | No member data (PDFBox 3.0.8 text and metadata scan; no form fields, no member identifiers) | Independent reviewer and security reviewer | 2026-12-02 | None found |
 
 ## premera-standard-ppo-2026.pdf
@@ -128,10 +166,60 @@ a bad date.
 | Size and pages | 1,325,804 bytes, 7 pages: the SBC is pages 1 to 6, page 7 is a nondiscrimination notice; not encrypted, text layer present. The PDF title metadata says "Standard PPO SBC SEBB" (Washington school employees' plan) while page 1 says "Premera Blue Cross: Standard PPO" |
 | Fetched | 2026-12-02 (opened with PDFBox 3.0.8 in a throwaway JVM) |
 | Personal data | None. It is the blank plan summary the insurer publishes for all members: no member name, ID, address or claims |
-| Golden file | added in T-021 |
+| Golden file | `premera-standard-ppo-2026.golden.json`, format `src/main/resources/schema/cairn-plan-v2.json` |
+
+
+### How the golden file was made
+
+- Cell text was read from page images rendered by Apache PDFBox 3.0.8 (110 dpi) and checked
+  against PDFBox's text extraction: every `source.text` and `limits_note.text` is found in the
+  page's extracted text after collapsing whitespace. The Kaiser conventions apply (lines joined
+  by single spaces, nothing else changed), so a word broken without a hyphen keeps the space
+  ("maximum/prescripti on"), and a hyphen at a line end keeps it ("non- emergency").
+- Format: plan format v2 (`cairn-plan-v2.json`, T-023).
+- Types follow the section 3 grammar with the director's spelling variants (2026-12-02):
+  "doesn't" for "does not", a comma for a semicolon, "+" for plus, and "N% coinsurance after $X
+  copay" as `copay_plus_coinsurance`. A cell with extra conditions, a split by setting
+  (office or facility, outpatient or inpatient, hospital-based or freestanding, retail or mail),
+  or a minimum and maximum is `unparsed`, never mapped to a guess.
+- "Emergency room care" maps to `er_facility`; `er_physician` is listed in `not_printed`
+  (director, 2026-11-30). A limitations cell that says "None" or is empty is `limits_note: null`;
+  a note that spans several rows is repeated on each.
+- Networks: "Network Provider" is `in_network`, "Out-of-Network Provider" is `out_of_network`.
+- Coverage period: "Beginning on or after 01/01/2026" prints no end date, so the period is
+  `open_ended: true` with `end: null` (director, 2026-12-02, decision 1a); no end is filled in.
+- Page 1 says the deductible does not apply to copayments, so a bare copay ("$25 copay/visit",
+  "$50 copay/visit") has `deductible_applies: false` (director, 2026-12-02, decision 2a). The
+  emergency room cell "$150 copay/visit + 20% coinsurance" keeps `deductible_applies: true`,
+  because its coinsurance part is subject to the deductible; the engine card must apply the
+  deductible to the coinsurance part only.
+- The pharmacy deductible ("For pharmacy: In-network: $250 Individual / $750 Family.
+  Out-of-network: $250 Individual / $750 Family") is recorded as `rx_deductible`. The
+  out-of-network out-of-pocket limit "Not Applicable" is `unlimited: true`.
+- The single row "Non-preferred generic drugs / Non-preferred brand drugs / Non-preferred
+  specialty drugs" is mapped to `non_preferred_brand_rx` (unparsed). Its out-of-network cell for
+  preferred brand drugs reads "30% copay/prescription", as printed.
+- The coverage examples print "*$400" and "*$1,300" for deductibles, the asterisk pointing to the
+  pharmacy deductible; `source.text` keeps the asterisk.
+
+### Cells the grammar does not cover (for the parser and prescription grammar cards)
+
+| Service | Network | Page | Cell text |
+| --- | --- | --- | --- |
+| `generic_rx` | in | 2 | $9 copay/prescription (retail), $27 copay/prescription (mail) |
+| `generic_rx` | out | 2 | $9 copay/prescription + 40% coinsurance (retail), not covered (mail) |
+| `preferred_brand_rx` | out | 2 | 30% copay/prescription + 40% coinsurance (retail), not covered (mail) |
+| `non_preferred_brand_rx` | both | 2 | Non-pref. generic, brand and specialty lines (see the golden file) |
+| `urgent_care` | both | 3 | Hospital-based: $150 copay/visit + 20% coinsurance Freestanding center: 20% (in) or 50% (out) coinsurance |
+| `mental_health_outpatient` | in | 3 | Office Visit: $25 copay/visit Facility: 20% coinsurance |
+| `rehabilitation`, `habilitation` | in | 4 | Outpatient: $50 copay/visit Inpatient: 20% coinsurance |
+
+Coverage examples that use these rows: managing diabetes (prescriptions) and a simple fracture
+(rehabilitation).
 
 ### Checks
 
 | Check | Who | When | Result |
 | --- | --- | --- | --- |
+| Every value against the page images (30 service rows x 2 networks, limits, 3 coverage examples, header); every source text found in PDFBox text; validates against `cairn-plan-v2.json` (`jsonschema` 4.23.0) | Orchestrator | 2026-12-03 | All values match; 130 source texts found; VALID |
 | No member data (PDFBox 3.0.8 text and metadata scan; no form fields, no member identifiers) | Independent reviewer and security reviewer | 2026-12-02 | None found |
