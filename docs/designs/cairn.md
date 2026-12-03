@@ -183,7 +183,7 @@ Allowed dependencies between modules are listed in `.claude/rules/architecture.m
 
 - `engine`: `CostEngine.estimate(ValidatedPlan plan, UsageProfile usage, CoverageTier tier, PriceAssumptions prices) -> Estimate`. These are records. `Estimate` holds the total, premiums, the share counted toward the maximum, the share not covered, the HSA credit, a list of lines (each with a `SourceRef`), and a list of services the plan has no rule for.
 - `UsageProfile`: a map from `Service` (the SBC service rows, section 5) to a yearly count, plus a network (in-network by default). The CLI flags in section 7 map onto it.
-- The Cairn plan format: the normalized plan as JSON, described by `src/main/resources/schema/cairn-plan-v1.json`. Golden files follow it. Its first version is written in the Day 1 golden JSON task.
+- The Cairn plan format: the normalized plan as JSON, described by its current version, `src/main/resources/schema/cairn-plan-v2.json` (ADR 0008). Golden files follow it. Version 1 (`cairn-plan-v1.json`, the Day 1 golden JSON task) stays in the repository unchanged.
 
 **Tech stack and the reason for each choice**
 

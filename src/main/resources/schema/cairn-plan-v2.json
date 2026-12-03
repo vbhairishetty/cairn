@@ -41,7 +41,7 @@
       }
     },
     "limits": {
-      "description": "Deductible and out-of-pocket maximum per tier and network. When the SBC states no limit, unlimited is true and amount is null.",
+      "description": "Deductible and out-of-pocket maximum per tier and network, and the separate pharmacy deductible and prescription out-of-pocket maximum when the SBC prints them. When the SBC states no limit, unlimited is true and amount is null.",
       "type": "array",
       "items": {
         "type": "object",
