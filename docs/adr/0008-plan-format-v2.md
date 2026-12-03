@@ -1,6 +1,6 @@
 # 0008. Plan format version 2
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-03
 Deciders: Director
 

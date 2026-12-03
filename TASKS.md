@@ -110,6 +110,10 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
   (R5). `deductible_applies` is null for `not_covered` and `unparsed` in the plan format, but the
   `cost_rule` column is a plain `boolean`; align them (R9). Coverage-example sources are text
   only ("$0" appears 13 times on page 6) until cell IDs exist (R7).
+- JSON Schema validator card (T-023 security S1, S2): validate every `*.golden.json` against the
+  version its `schema_version` names, with the T-023 broken copies as negative cases, in a
+  `*GoldenTest`; run it with outbound network blocked (a resource loader that fails on any
+  `http(s):` URI) and add a threat entry for a validator that fetches remote content.
 - JSON Schema validator card (T-006 reviews, Low): the validator ADR must disable remote
   retrieval and load the 2020-12 meta-schema from the classpath (security S4; the `$id` is now
   `urn:cairn:schema:plan:v1`); turn on format checking; add code checks for what JSON Schema

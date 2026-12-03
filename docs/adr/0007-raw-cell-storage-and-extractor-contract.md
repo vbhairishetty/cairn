@@ -1,6 +1,6 @@
 # 0007. Store raw cells as one set per document behind an extractor contract
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-02
 Deciders: Director
 
