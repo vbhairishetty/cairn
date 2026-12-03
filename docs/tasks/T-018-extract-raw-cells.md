@@ -1,7 +1,7 @@
 ---
 id: T-018
 title: Store raw cells and publish CellsExtracted from the extraction job
-status: IN_PROGRESS
+status: IN_REVIEW
 complexity: high
 risk: medium
 agent: sde2-implementer
