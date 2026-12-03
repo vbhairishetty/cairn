@@ -99,15 +99,20 @@ cards have input. Several choices here change public APIs or cross module lines:
 - `IsolatedTextExtractor` is the one `CellExtractor` bean. It copies the stored PDF (at most the
   10 MB upload limit) to an owner-only `extract-<uuid>.part`, created with `CREATE_NEW` directly in
   the owner-only `cairn.extract.work-dir` (default `extract` in the data directory), and starts
-  `TextExtractorMain` as a separate JVM: the same fixed flags as the upload inspector, the
-  classpath with every entry made absolute, the main class directly or through Spring Boot's
+  `TextExtractorMain` as a separate JVM: the same fixed flags as the upload inspector,
+  `-Dpdfbox.fontcache=<work folder>` (so PDFBox saves its list of system fonts there, not in the
+  user's home folder), the classpath with every entry made absolute, the main class directly or through Spring Boot's
   `PropertiesLauncher` in the executable jar, the work folder as working directory, an
   environment of only `LANG=C.UTF-8`, stdin closed and stderr discarded. It waits itself for
   `cairn.extract.parse-timeout` (30 seconds, 1 second to 2 minutes) while a named thread reads
   stdout up to `cairn.extract.max-output` (4 MB, 1 to 16 MB) plus one byte, then kills and waits
   for the child, closes and joins the reader, and deletes the copy, in that order.
 - The child uses only `PDFTextStripper` through one subclass (`TextLineStripper`) and never
-  renders or decodes images. It prints one token line (`needs_ocr` when the text averages under
+  renders or decodes images. A real child under a 64 MB heap returns the text beside a huge image
+  in each placement tested: a Flate image XObject, an inline Flate image, an image in a form
+  XObject, in a Type3 glyph, behind a soft mask or in a tiling pattern, and JPX, JBIG2 (with
+  globals) and DCT streams whose headers claim huge sizes. Placements not in that list are not
+  proven. It prints one token line (`needs_ocr` when the text averages under
   50 characters a page, `encrypted_pdf`, `too_many_pages`) or 1 to 20,000 JSON lines of exactly
   `page`, `section`, `row`, `col`, `text` and `bbox`, one per visual line, with section `other`
   and column 0 for now.
@@ -121,6 +126,11 @@ cards have input. Several choices here change public APIs or cross module lines:
   box numbers finite from 0 to 10,000, page never decreasing, row increasing within a page,
   unique positions). The page bound is the page limit the child was given, since the grammar
   carries no page count.
+- The work folder holds only generated work files and `.pdfbox.cache`. Startup refuses an
+  existing folder with anything else in it (fixed message) instead of changing a shared folder's
+  permissions. The startup cleaner deletes only names matching the generated pattern and keeps
+  the font cache, which lists system font files only, holds no document data, and spares each
+  child a font scan; delete-everything may remove it, and the next child rebuilds it.
 - Residual risk: the child runs as the same OS user and can read the data directory. It bounds
   memory, time and output, but it is not a sandbox. A legitimate document over a cap fails as
   `internal_error`; real SBCs are far below the caps (the Kaiser SBC prints well under 1 MB and

@@ -26,7 +26,10 @@ Cairn keeps as little of it as possible.
 - Text extraction copies the stored PDF to an owner-only `extract-<uuid>.part` file in the
   `extract` folder of the data directory for its child process, and deletes it on every path.
   A copy can outlive a killed application until the next start, which deletes leftovers before
-  the job worker runs. The delete-everything card must also clear that folder. Cell text travels
+  the job worker runs. The delete-everything card must also clear that folder. The folder may
+  also hold `.pdfbox.cache`, PDFBox's list of system font files (no document data), which the
+  child writes there instead of in the home folder; startup keeps it, and delete-everything may
+  remove it. Cell text travels
   from the child only to `raw_cell` and is never logged.
 - The "delete everything" action and `cairn delete-all` pause the job worker, then remove
   every user-data row (documents, jobs, extracted and normalized data, review items,
