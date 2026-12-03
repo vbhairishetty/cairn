@@ -22,10 +22,10 @@ rewritten except to correct a factual error.
 
 | Measure | Count |
 | --- | --- |
-| Tasks merged | 22 |
-| Review rounds (total) | 64 |
-| Reviewer findings (High / Medium / Low) | 4 / 53 / 173 |
-| Security findings (High / Medium / Low) | 2 / 19 / 96 |
+| Tasks merged | 23 |
+| Review rounds (total) | 66 |
+| Reviewer findings (High / Medium / Low) | 4 / 54 / 178 |
+| Security findings (High / Medium / Low) | 2 / 19 / 102 |
 | Agent outputs rejected by the orchestrator | 1 |
 | CI failures after local gates passed | 5 |
 
@@ -678,3 +678,27 @@ rewritten except to correct a factual error.
 - Director decisions: T-025.
 - Interview note: "The old test measured how many bytes the operating system let through; the new
   one asks whether the server answered before reading, which no amount of load can fake."
+
+### T-019: Extract text lines from PDFs in an isolated child process (2026-12-04)
+- Pull request: https://github.com/vbhairishetty/cairn/pull/35 (also carried the T-022 close-out
+  and the T-025 card)
+- Implementer: sde2-implementer (Opus); rounds: 2. The card went through three design readiness
+  reviews before approval; the final one caught that changing the child's working directory
+  would have broken the relative jar path in production.
+- Most important finding (review R1, Medium): the clamp of a line's box to the displayed width of
+  a rotated (landscape) page was untested, because the only rotated test line fit inside both
+  612 and 792 points; a mutant clamping at 612 survived. Wide lines on landscape SBCs would have
+  had wrong boxes silently.
+- Reviewer findings: 0 High, 1 Medium, 5 Low (stdout silencing pinned only by the Kaiser PDF, a
+  page bound hard-coded to 50 survived, a confusing refusal message for Finder's `.DS_Store`).
+  18 mutants, from the absolute classpath to the child's deadline, are each caught by a test.
+- Security findings: 0 High, 0 Medium, 6 Low. The child wrote PDFBox's font cache to the user's
+  home folder (now confined to the work folder); the image-decoding proof covered one placement
+  (now nine, with four more probed); a privacy test checked nothing on two early-failure paths;
+  the cleaner matched any `extract-*.part`; a malformed font cache is never rebuilt (follow-up).
+- Rejected: nothing. The orchestrator corrected its own card twice (criterion 7's page bound).
+- CI: passed first time (build 3 min 20 s; the full local build now takes 10 to 20 minutes).
+- Director decisions: push once security passes; T-025 to measure the upload time limit, which
+  timed out in three local full builds under load during this task.
+- Interview note: "Security hid oversized images in thirteen places a PDF can hold them and
+  proved, with a 64 MB process, that none was ever decoded."
