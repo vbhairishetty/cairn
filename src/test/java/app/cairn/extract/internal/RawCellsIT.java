@@ -137,6 +137,40 @@ class RawCellsIT {
   }
 
   @Test
+  void deleteAllUnderRepeatableReadDefaultRemovesCellsAWriterCommitsWhileItWaits()
+      throws Exception {
+    UUID documentId = TestDocuments.store(store);
+    extractor.willReturn(new ExtractionResult.Cells(TestCells.cells("FAKE-A", 5)));
+    CountDownLatch pastRecheck = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    probe.willDo(event -> {
+      pastRecheck.countDown();
+      awaitQuietly(release);
+    });
+    ExecutorService pool = Executors.newFixedThreadPool(2);
+    JobOutcome written;
+    try {
+      sessionDefaultsToRepeatableRead(true);
+      Future<JobOutcome> writer = pool.submit(() -> handler.handle(documentId));
+      assertThat(pastRecheck.await(30, TimeUnit.SECONDS)).isTrue();
+      jdbc.sql("delete from documents.document where id = :id").param("id", documentId).update();
+      Future<?> deleteAll = pool.submit(rawCells::deleteAll);
+      await().atMost(Duration.ofSeconds(30)).until(this::deleteAllWaitsForTheExclusiveLock);
+
+      release.countDown();
+      written = writer.get(30, TimeUnit.SECONDS);
+      deleteAll.get(30, TimeUnit.SECONDS);
+    } finally {
+      release.countDown();
+      pool.shutdown();
+      sessionDefaultsToRepeatableRead(false);
+    }
+
+    assertThat(written).isEqualTo(JobOutcome.success());
+    assertThat(RawCellRows.count(jdbc)).isZero();
+  }
+
+  @Test
   void deleteAllFailsFastWhenAWriterHoldsTheLock() throws Exception {
     extractor.willReturn(new ExtractionResult.Cells(TestCells.cells("FAKE-A", 5)));
     handler.handle(TestDocuments.store(store));
@@ -177,6 +211,19 @@ class RawCellsIT {
     } finally {
       pool.shutdown();
     }
+  }
+
+  private boolean deleteAllWaitsForTheExclusiveLock() {
+    return jdbc.sql(
+                """
+                select count(*) from pg_locks
+                where locktype = 'advisory' and classid::bigint = :namespace and objid = 0
+                  and objsubid = 2 and mode = 'ExclusiveLock' and not granted
+                """)
+            .param("namespace", RawCellRepository.WRITERS_LOCK_NAMESPACE)
+            .query(Integer.class)
+            .single()
+        > 0;
   }
 
   private boolean aWriterWaitsForTheSharedLock() {
