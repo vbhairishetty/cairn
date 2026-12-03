@@ -121,7 +121,7 @@ flag first. The extractor never returns `not_an_sbc` in this card.
    configured with `STRICT_DUPLICATE_DETECTION`, `FAIL_ON_TRAILING_TOKENS`, no scalar coercion,
    `StreamReadConstraints` (string length 8,000 bytes, nesting depth 2), and
    `INCLUDE_SOURCE_IN_LOCATION` off. It accepts a line only if: the keys are exactly the six
-   above; `page` is an integer 1..page count and never decreases; `section` is one of the six
+   above; `page` is an integer from 1 to the page limit given to the child (the output does not state the page count; corrected by the orchestrator on 2026-12-03) and never decreases; `section` is one of the six
    values; `row` is an integer 0..9,999 and increases within a page; `col` is an integer 0..99;
    (page, section, row, col) is unique; `text` is 1..2,000 characters, has no C0 or C1 control
    characters, and is already collapsed and trimmed; `bbox` is 4 finite numbers in 0..10,000.
