@@ -119,6 +119,8 @@ class ExtractorLogPrivacyTest {
   }
 
   private void assertCleanOutput(CapturedOutput output) {
+    // The generated name was seen before it was deleted, so the checks below test something.
+    assertThat(fileNames).isNotEmpty();
     String all = output.getAll();
     assertThat(all.contains(POISON)).isFalse();
     assertThat(LogPrivacyScan.offences(all)).isEmpty();

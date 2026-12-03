@@ -95,6 +95,43 @@ class TextExtractorMainTest {
     assertThat(box[3]).isCloseTo(30, within(TOLERANCE));
   }
 
+  /**
+   * About 749 points: wider than the unrotated page (612), narrower than the displayed one (792).
+   */
+  @Test
+  void boxOnARotatedPageIsClampedToTheDisplayedWidthNotTheUnrotatedWidth() throws IOException {
+    String line = "Rotated landscape line ".repeat(6).strip();
+    byte[] pdf =
+        ExtractTestPdfs.pdf(
+            new Page(PDRectangle.LETTER, null, 90, List.of(new Text(30, 20, 12, line))));
+
+    double[] box = box(run(pdf, 50).lines().getFirst());
+
+    assertThat(box[2]).isCloseTo(20 + ExtractTestPdfs.width(line, 12), within(TOLERANCE));
+    assertThat(box[2]).isGreaterThan(612);
+  }
+
+  /**
+   * Crop box (100, 100) 400 x 600 shown rotated 90 degrees: 600 wide and 400 tall. Text going up
+   * from (150, 200) starts 100 points from the displayed left and sits 50 points from its top.
+   */
+  @Test
+  void boxOnARotatedPageWithAnOffsetCropBoxIsInTheDisplayedCropBox() throws IOException {
+    String line = "Rotated page with an offset crop box and enough text";
+    PDRectangle crop = new PDRectangle(100, 100, 400, 600);
+    byte[] pdf =
+        ExtractTestPdfs.pdf(
+            new Page(PDRectangle.LETTER, crop, 90, List.of(new Text(150, 200, 10, line))));
+
+    double[] box = box(run(pdf, 50).lines().getFirst());
+
+    assertThat(box[0]).isCloseTo(100, within(TOLERANCE));
+    assertThat(box[1])
+        .isCloseTo(50 - 10 * ExtractTestPdfs.GLYPH_HEIGHT_PER_POINT, within(TOLERANCE));
+    assertThat(box[2]).isCloseTo(100 + ExtractTestPdfs.width(line, 10), within(TOLERANCE));
+    assertThat(box[3]).isCloseTo(50, within(TOLERANCE));
+  }
+
   @Test
   void boxOnAPageWhoseCropBoxIsNotAtTheOriginIsMeasuredFromTheCropBox() throws IOException {
     String line = "Cropped page line with enough letters here to pass the check";

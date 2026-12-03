@@ -14,15 +14,15 @@ import org.springframework.stereotype.Component;
 /**
  * Deletes the temporary copies a killed application left in the extract work folder. It runs once
  * every singleton exists, which is before any lifecycle bean such as the job worker starts, so no
- * extraction is in flight. Only regular files named {@code extract-*.part} directly in the folder
- * are deleted; links are not followed and subfolders are not entered.
+ * extraction is in flight. Only regular files whose names match the generated {@code
+ * extract-<uuid>.part} directly in the folder are deleted; links are not followed and subfolders
+ * are not entered. PDFBox's font cache is kept: it lists system font files only, holds no document
+ * data, and saves each child a scan of the system fonts.
  */
 @Component
 class ExtractWorkFolderCleaner implements SmartInitializingSingleton {
 
   private static final Logger log = LoggerFactory.getLogger(ExtractWorkFolderCleaner.class);
-  private static final String PREFIX = "extract-";
-  private static final String SUFFIX = ".part";
 
   private final Path workDir;
 
@@ -60,8 +60,8 @@ class ExtractWorkFolderCleaner implements SmartInitializingSingleton {
     try (Stream<Path> listing = Files.list(workDir)) {
       return listing
           .filter(file -> Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS))
-          .filter(file -> file.getFileName().toString().startsWith(PREFIX))
-          .filter(file -> file.getFileName().toString().endsWith(SUFFIX))
+          .filter(file ->
+              IsolatedTextExtractor.TEMP_NAME.matcher(file.getFileName().toString()).matches())
           .toList();
     } catch (IOException e) {
       log.warn("could not list extraction work folder errorType={}", e.getClass().getSimpleName());

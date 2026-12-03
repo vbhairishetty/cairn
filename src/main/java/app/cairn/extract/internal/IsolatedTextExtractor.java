@@ -28,6 +28,7 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -64,8 +65,17 @@ final class IsolatedTextExtractor implements CellExtractor {
   enum CleanupStep {
     CHILD_STOPPED,
     READER_JOINED,
+    DELETING_TEMP,
     TEMP_DELETED
   }
+
+  /** Name of PDFBox's font cache, which the child keeps in the work folder. */
+  static final String FONT_CACHE = ".pdfbox.cache";
+
+  /** The only names of work files this extractor creates. */
+  static final Pattern TEMP_NAME =
+      Pattern.compile(
+          "extract-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.part");
 
   private static final Logger log = LoggerFactory.getLogger(IsolatedTextExtractor.class);
 
@@ -74,9 +84,6 @@ final class IsolatedTextExtractor implements CellExtractor {
   private static final Map<String, String> CHILD_ENVIRONMENT = Map.of("LANG", "C.UTF-8");
   private static final String TEMP_PREFIX = "extract-";
   private static final String TEMP_SUFFIX = ".part";
-  private static final Pattern TEMP_NAME =
-      Pattern.compile(
-          "extract-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.part");
   private static final String LAUNCHER =
       "org.springframework.boot.loader.launch.PropertiesLauncher";
   private static final Set<PosixFilePermission> OWNER_ONLY_FILE =
@@ -97,6 +104,7 @@ final class IsolatedTextExtractor implements CellExtractor {
   private final Path javaHome;
   private final Consumer<ProcessHandle> onStart;
   private final Consumer<CleanupStep> onCleanup;
+  private final List<String> extraJvmOptions;
 
   /** The application's extractor: the page and size limits are the upload limits. */
   IsolatedTextExtractor(ExtractProperties properties, UploadLimits limits) {
@@ -122,6 +130,23 @@ final class IsolatedTextExtractor implements CellExtractor {
       Path javaHome,
       Consumer<ProcessHandle> onStart,
       Consumer<CleanupStep> onCleanup) {
+    this(properties, maxPages, maxInputBytes, mainClass, javaHome, List.of(), onStart, onCleanup);
+  }
+
+  /**
+   * Tests only: as above, plus JVM options placed after the fixed ones, so a test can give the
+   * child its own {@code user.home}.
+   */
+  IsolatedTextExtractor(
+      ExtractProperties properties,
+      int maxPages,
+      long maxInputBytes,
+      String mainClass,
+      Path javaHome,
+      List<String> extraJvmOptions,
+      Consumer<ProcessHandle> onStart,
+      Consumer<CleanupStep> onCleanup) {
+    this.extraJvmOptions = List.copyOf(extraJvmOptions);
     this.workDir = prepareWorkDir(properties.workDir());
     this.maxHeapBytes = properties.maxHeap().toBytes();
     this.maxOutputBytes = Math.toIntExact(properties.maxOutput().toBytes());
@@ -150,6 +175,7 @@ final class IsolatedTextExtractor implements CellExtractor {
       throw new ExtractionFailedException();
     } finally {
       if (created) {
+        onCleanup.accept(CleanupStep.DELETING_TEMP);
         delete(temp);
       }
       onCleanup.accept(CleanupStep.TEMP_DELETED);
@@ -236,6 +262,9 @@ final class IsolatedTextExtractor implements CellExtractor {
     command.add("-XX:+UseSerialGC");
     command.add("-XX:TieredStopAtLevel=1");
     command.add("-Djava.awt.headless=true");
+    // PDFBox saves its list of system fonts here instead of in the user's home folder.
+    command.add("-Dpdfbox.fontcache=" + workDir);
+    command.addAll(extraJvmOptions);
     if (executableJar) {
       command.add("-Dloader.main=" + mainClass);
       command.add("-cp");
@@ -383,8 +412,9 @@ final class IsolatedTextExtractor implements CellExtractor {
 
   /**
    * Creates the work folder owner-only, or makes an existing one owner-only if it is a real folder
-   * owned by this process's user, and proves an owner-only file can be created in it. Any failure
-   * stops startup with a fixed message that names no path.
+   * owned by this process's user that holds only work files and the font cache, and proves an
+   * owner-only file can be created in it. Any failure stops startup with a fixed message that names
+   * no path.
    */
   static Path prepareWorkDir(Path configured) {
     Path dir = configured.toAbsolutePath().normalize();
@@ -395,7 +425,7 @@ final class IsolatedTextExtractor implements CellExtractor {
       if (!Files.exists(dir, LinkOption.NOFOLLOW_LINKS)) {
         Files.createDirectory(dir, PosixFilePermissions.asFileAttribute(OWNER_ONLY_FOLDER));
       }
-      if (!Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)) {
+      if (!Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS) || holdsForeignEntries(dir)) {
         throw new IllegalStateException(WORK_DIR_UNUSABLE);
       }
       Path probe = dir.resolve(TEMP_PREFIX + UUID.randomUUID() + TEMP_SUFFIX);
@@ -419,6 +449,18 @@ final class IsolatedTextExtractor implements CellExtractor {
     } catch (IOException | UnsupportedOperationException e) {
       // The cause is left out: its message holds the path.
       throw new IllegalStateException(WORK_DIR_UNUSABLE);
+    }
+  }
+
+  // Anything but a regular generated work file or the font cache means the folder is shared or
+  // misconfigured; Cairn does not change its permissions.
+  private static boolean holdsForeignEntries(Path dir) throws IOException {
+    try (Stream<Path> entries = Files.list(dir)) {
+      return entries.anyMatch(entry -> {
+        String name = entry.getFileName().toString();
+        return !Files.isRegularFile(entry, LinkOption.NOFOLLOW_LINKS)
+            || !(TEMP_NAME.matcher(name).matches() || name.equals(FONT_CACHE));
+      });
     }
   }
 

@@ -218,6 +218,16 @@ class ExtractorOutputParserTest {
     assertThatThrownBy(() -> parse(padded)).isExactlyInstanceOf(ExtractionFailedException.class);
   }
 
+  @Test
+  void thePageBoundIsThePageLimitGivenToTheChild() {
+    byte[] page3 = line(3, "other", 0, 0, "x").getBytes(StandardCharsets.UTF_8);
+    byte[] page4 = line(4, "other", 0, 0, "x").getBytes(StandardCharsets.UTF_8);
+
+    assertThat(ExtractorOutputParser.parse(page3, 3)).isInstanceOf(ExtractionResult.Cells.class);
+    assertThatThrownBy(() -> ExtractorOutputParser.parse(page4, 3))
+        .isExactlyInstanceOf(ExtractionFailedException.class);
+  }
+
   private static ExtractionResult parse(String output) {
     return ExtractorOutputParser.parse(output.getBytes(StandardCharsets.UTF_8), MAX_PAGES);
   }

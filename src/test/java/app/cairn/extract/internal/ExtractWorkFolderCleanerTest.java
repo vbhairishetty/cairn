@@ -21,7 +21,8 @@ class ExtractWorkFolderCleanerTest {
   void leftoverWorkFilesAreDeletedAndEverythingElseIsKept() throws IOException {
     Path work = Files.createDirectory(dataDir.resolve("extract"));
     Path leftover = Files.writeString(work.resolve("extract-" + UUID.randomUUID() + ".part"), "x");
-    Path oddName = Files.writeString(work.resolve("extract-anything.part"), "x");
+    Path planted = Files.writeString(work.resolve("extract-notauuid.part"), "x");
+    Path fontCache = Files.writeString(work.resolve(".pdfbox.cache"), "x");
     Path other = Files.writeString(work.resolve("notes.txt"), "x");
     Path folder = Files.createDirectory(work.resolve("extract-folder.part"));
     Path nested = Files.writeString(folder.resolve("extract-" + UUID.randomUUID() + ".part"), "x");
@@ -30,9 +31,10 @@ class ExtractWorkFolderCleanerTest {
 
     int removed = cleaner(work).removeLeftovers();
 
-    assertThat(removed).isEqualTo(2);
+    assertThat(removed).isEqualTo(1);
     assertThat(leftover).doesNotExist();
-    assertThat(oddName).doesNotExist();
+    assertThat(planted).exists();
+    assertThat(fontCache).exists();
     assertThat(other).exists();
     assertThat(nested).exists();
     assertThat(Files.isSymbolicLink(link)).isTrue();

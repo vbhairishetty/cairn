@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
-import app.cairn.extract.internal.IsolatedTextExtractor.CleanupStep;
 import app.cairn.extract.internal.IsolatedTextExtractor.OutputReader;
 import app.cairn.jobs.JobErrorCode;
 import java.io.BufferedReader;
@@ -67,6 +66,7 @@ class IsolatedTextExtractorTest {
             "-XX:+UseSerialGC",
             "-XX:TieredStopAtLevel=1",
             "-Djava.awt.headless=true",
+            "-Dpdfbox.fontcache=" + workDir(),
             "-cp",
             IsolatedTextExtractor.absoluteClassPath(System.getProperty("java.class.path")),
             TextExtractorMain.class.getName(),
@@ -82,7 +82,7 @@ class IsolatedTextExtractorTest {
 
     List<String> command = extractor.command(file, true);
 
-    assertThat(command.subList(7, command.size()))
+    assertThat(command.subList(8, command.size()))
         .containsExactly(
             "-Dloader.main=" + TextExtractorMain.class.getName(),
             "-cp",
@@ -207,6 +207,50 @@ class IsolatedTextExtractorTest {
     ExtractionResult result = run(SCRIPTED, LIMIT, "cells 20000 100");
 
     assertThat(((ExtractionResult.Cells) result).cells()).hasSize(20_000);
+  }
+
+  /**
+   * PDFBox logs while it rebuilds a broken cross-reference table. The child sends all of that
+   * nowhere, so only the cell lines reach stdout and the parser accepts them.
+   */
+  @Test
+  void aPdfThatMakesPdfboxLogStillGivesCellsBecauseTheChildIsSilenced() {
+    byte[] pdf = ExtractTestPdfs.withBrokenXrefOffset(ExtractTestPdfs.textPages(1));
+
+    ExtractionResult result =
+        extractor(TextExtractorMain.class.getName(), LIMIT)
+            .extract(UUID.randomUUID(), new ByteArrayInputStream(pdf));
+
+    assertThat(texts(result)).containsExactly("A".repeat(60));
+  }
+
+  /**
+   * A non-embedded TrueType font makes PDFBox scan the system fonts and save its font cache. The
+   * child gets a separate home folder, so the test can show the cache lands only in the work
+   * folder.
+   */
+  @Test
+  void theChildsFontCacheIsWrittenOnlyInTheWorkFolder() throws IOException {
+    Path home = Files.createDirectory(dataDir.resolve("child-home"));
+    IsolatedTextExtractor extractor =
+        new IsolatedTextExtractor(
+            properties(Duration.ofSeconds(110), DataSize.ofMegabytes(4)),
+            50,
+            TEN_MB,
+            TextExtractorMain.class.getName(),
+            Path.of(System.getProperty("java.home")),
+            List.of("-Duser.home=" + home),
+            started::add,
+            step -> cleanup.add(step.name()));
+    String line = "Synthetic line in a font that is not embedded in the file";
+
+    ExtractionResult result =
+        extractor.extract(
+            UUID.randomUUID(), new ByteArrayInputStream(ExtractTestPdfs.nonEmbeddedTrueType(line)));
+
+    assertThat(texts(result)).containsExactly(line);
+    assertThat(workDir().resolve(".pdfbox.cache")).isRegularFile();
+    assertThat(home).isEmptyDirectory();
   }
 
   // ---- the exit table ----
@@ -411,12 +455,27 @@ class IsolatedTextExtractorTest {
         .isEqualTo("rwx------");
   }
 
+  @Test
+  void anExistingWorkFolderHoldingOnlyWorkFilesAndTheFontCacheIsAccepted() throws IOException {
+    Files.createDirectory(workDir());
+    Files.writeString(workDir().resolve("extract-" + UUID.randomUUID() + ".part"), "x");
+    Files.writeString(workDir().resolve(".pdfbox.cache"), "x");
+
+    extractor(SCRIPTED, LIMIT);
+
+    assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(workDir())))
+        .isEqualTo("rwx------");
+  }
+
   static Stream<Arguments> unusableWorkFolders() {
     return Stream.of(
         Arguments.of("a link to a folder"),
         Arguments.of("a regular file"),
         Arguments.of("a missing parent"),
-        Arguments.of("a read-only parent"));
+        Arguments.of("a read-only parent"),
+        Arguments.of("a folder holding another file"),
+        Arguments.of("a folder holding a file named like a work file but not generated"),
+        Arguments.of("a folder holding a subfolder"));
   }
 
   @ParameterizedTest
@@ -448,6 +507,21 @@ class IsolatedTextExtractorTest {
               dataDir.resolve("extract"), Files.createDirectory(dataDir.resolve("real")));
       case "a regular file" -> Files.createFile(dataDir.resolve("extract"));
       case "a missing parent" -> dataDir.resolve("absent").resolve("extract");
+      case "a folder holding another file" -> {
+        Path work = Files.createDirectory(dataDir.resolve("extract"));
+        Files.writeString(work.resolve("notes.txt"), "shared");
+        yield work;
+      }
+      case "a folder holding a file named like a work file but not generated" -> {
+        Path work = Files.createDirectory(dataDir.resolve("extract"));
+        Files.writeString(work.resolve("extract-notauuid.part"), "x");
+        yield work;
+      }
+      case "a folder holding a subfolder" -> {
+        Path work = Files.createDirectory(dataDir.resolve("extract"));
+        Files.createDirectory(work.resolve("extract-" + UUID.randomUUID() + ".part"));
+        yield work;
+      }
       default -> {
         Path parent = Files.createDirectory(dataDir.resolve("read-only"));
         Files.setPosixFilePermissions(parent, PosixFilePermissions.fromString("r-x------"));
@@ -583,14 +657,11 @@ class IsolatedTextExtractorTest {
 
     extract(extractor, "cell x", "sleep");
 
-    assertThat(steps).hasSize(3);
-    assertThat(steps.get(0))
-        .startsWith(CleanupStep.CHILD_STOPPED + " child=false")
-        .endsWith(" file=true");
-    assertThat(steps.get(1))
-        .isEqualTo(CleanupStep.READER_JOINED + " child=false reader=false file=true");
-    assertThat(steps.get(2))
-        .isEqualTo(CleanupStep.TEMP_DELETED + " child=false reader=false file=false");
+    assertThat(steps).hasSize(4);
+    assertThat(steps.get(0)).startsWith("CHILD_STOPPED child=false").endsWith(" file=true");
+    assertThat(steps.get(1)).isEqualTo("READER_JOINED child=false reader=false file=true");
+    assertThat(steps.get(2)).isEqualTo("DELETING_TEMP child=false reader=false file=true");
+    assertThat(steps.get(3)).isEqualTo("TEMP_DELETED child=false reader=false file=false");
   }
 
   // ---- a parent that dies ----
@@ -604,8 +675,6 @@ class IsolatedTextExtractorTest {
   void childOutlivingAKilledParentHaltsItselfShortlyAfterItsTimeLimit() throws Exception {
     Path work = Files.createDirectory(dataDir.resolve("helper-extract"));
     Files.setPosixFilePermissions(work, PosixFilePermissions.fromString("rwx------"));
-    Path pipe = work.resolve("extract-" + UUID.randomUUID() + ".part");
-    assertThat(new ProcessBuilder("mkfifo", pipe.toString()).start().waitFor()).isZero();
     Process helper =
         new ProcessBuilder(
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
@@ -613,7 +682,6 @@ class IsolatedTextExtractorTest {
                 System.getProperty("java.class.path"),
                 ExtractorHelperMain.class.getName(),
                 work.toString(),
-                pipe.toString(),
                 "1000")
             .redirectError(ProcessBuilder.Redirect.DISCARD)
             .start();

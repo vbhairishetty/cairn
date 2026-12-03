@@ -11,6 +11,7 @@ import java.util.UUID;
 import java.util.zip.Deflater;
 import org.apache.pdfbox.cos.COSArray;
 import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSFloat;
 import org.apache.pdfbox.cos.COSInteger;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.cos.COSStream;
@@ -103,30 +104,80 @@ final class ExtractTestPdfs {
     }
   }
 
-  /**
-   * One page with a text line and an image XObject of 20,000 x 20,000 RGB pixels (1.2 GB decoded),
-   * stored as two nested Flate layers of zeros so the file stays a few kilobytes.
-   */
+  /** Where a page carries a huge image that only a decoder would expand. */
+  enum Placement {
+    FLATE_XOBJECT,
+    INLINE_FLATE,
+    IN_FORM_XOBJECT,
+    IN_TYPE3_GLYPH,
+    JPX,
+    JBIG2_WITH_GLOBALS,
+    DCT_HUGE_FRAME,
+    SOFT_MASK,
+    TILING_PATTERN
+  }
+
+  /** {@link #imageBomb} with a Flate image XObject named {@code Im1} in the page resources. */
   static byte[] hugeImageWithTextLine(String line) {
+    return imageBomb(Placement.FLATE_XOBJECT, line);
+  }
+
+  /**
+   * One page with a text line and a huge image in the given placement: 20,000 x 20,000 RGB pixels
+   * (1.2 GB decoded) as two nested Flate layers of zeros, or a JPX, JBIG2 or DCT stream whose
+   * header claims a huge size. Every file stays small.
+   */
+  static byte[] imageBomb(Placement placement, String line) {
     try (PDDocument document = document()) {
       PDPage page = page(document, Page.letter(new Text(20, 700, 10, line)));
-      COSStream image = document.getDocument().createCOSStream();
-      image.setItem(COSName.TYPE, COSName.XOBJECT);
-      image.setItem(COSName.SUBTYPE, COSName.IMAGE);
-      image.setInt(COSName.WIDTH, 20_000);
-      image.setInt(COSName.HEIGHT, 20_000);
-      image.setInt(COSName.BITS_PER_COMPONENT, 8);
-      image.setItem(COSName.COLORSPACE, COSName.DEVICERGB);
-      COSArray filters = new COSArray();
-      filters.add(COSName.FLATE_DECODE);
-      filters.add(COSName.FLATE_DECODE);
-      image.setItem(COSName.FILTER, filters);
-      byte[] inner = zerosDeflated(20_000L * 20_000 * 3);
-      try (OutputStream out = image.createRawOutputStream()) {
-        out.write(deflate(inner));
+      COSDictionary resources = page.getResources().getCOSObject();
+      switch (placement) {
+        case FLATE_XOBJECT -> drawImage(document, page, resources, flateImage(document));
+        case INLINE_FLATE -> appendContent(document, page, inlineImage());
+        case IN_FORM_XOBJECT -> {
+          COSStream form = drawingStream(document, flateImage(document));
+          form.setItem(COSName.TYPE, COSName.XOBJECT);
+          form.setItem(COSName.SUBTYPE, COSName.FORM);
+          resources.setItem(COSName.XOBJECT, named("Fm1", form));
+          appendContent(document, page, "q /Fm1 Do Q\n");
+        }
+        case IN_TYPE3_GLYPH -> {
+          resources.setItem(COSName.FONT, type3Fonts(document, flateImage(document)));
+          appendContent(document, page, "BT /F1 1 Tf 12 0 0 12 20 600 Tm /T3 12 Tf (AAAA) Tj ET\n");
+        }
+        case JPX ->
+            drawImage(document, page, resources, encodedImage(document, "JPXDecode", jpx()));
+        case JBIG2_WITH_GLOBALS -> {
+          COSStream image = encodedImage(document, "JBIG2Decode", jbig2Page());
+          image.setItem(COSName.COLORSPACE, COSName.DEVICEGRAY);
+          image.setInt(COSName.BITS_PER_COMPONENT, 1);
+          COSStream globals = rawStream(document, jbig2Globals());
+          COSDictionary parameters = new COSDictionary();
+          parameters.setItem(COSName.JBIG2_GLOBALS, globals);
+          image.setItem(COSName.DECODE_PARMS, parameters);
+          drawImage(document, page, resources, image);
+        }
+        case DCT_HUGE_FRAME ->
+            drawImage(document, page, resources, encodedImage(document, "DCTDecode", dct()));
+        case SOFT_MASK -> {
+          COSStream image = flateImage(document);
+          COSStream mask = flateImage(document);
+          mask.setItem(COSName.COLORSPACE, COSName.DEVICEGRAY);
+          image.setItem(COSName.SMASK, mask);
+          drawImage(document, page, resources, image);
+        }
+        case TILING_PATTERN -> {
+          COSStream pattern = drawingStream(document, flateImage(document));
+          pattern.setItem(COSName.TYPE, COSName.PATTERN);
+          pattern.setInt(COSName.PATTERN_TYPE, 1);
+          pattern.setInt(COSName.PAINT_TYPE, 1);
+          pattern.setInt(COSName.TILING_TYPE, 1);
+          pattern.setInt(COSName.X_STEP, 100);
+          pattern.setInt(COSName.Y_STEP, 100);
+          resources.setItem(COSName.PATTERN, named("P1", pattern));
+          appendContent(document, page, "q /Pattern cs /P1 scn 0 0 612 500 re f Q\n");
+        }
       }
-      page.getResources().getCOSObject().setItem(COSName.XOBJECT, xobjects(image));
-      appendContent(document, page, "q 100 0 0 100 300 300 cm /Im1 Do Q\n");
       document.addPage(page);
       return save(document);
     } catch (IOException e) {
@@ -134,10 +185,201 @@ final class ExtractTestPdfs {
     }
   }
 
-  private static COSDictionary xobjects(COSStream image) {
-    COSDictionary xobjects = new COSDictionary();
-    xobjects.setItem(COSName.getPDFName("Im1"), image);
-    return xobjects;
+  private static void drawImage(
+      PDDocument document, PDPage page, COSDictionary resources, COSStream image)
+      throws IOException {
+    resources.setItem(COSName.XOBJECT, named("Im1", image));
+    appendContent(document, page, "q 100 0 0 100 300 300 cm /Im1 Do Q\n");
+  }
+
+  // A stream with a bounding box and resources whose content draws the image.
+  private static COSStream drawingStream(PDDocument document, COSStream image) throws IOException {
+    COSStream stream =
+        rawStream(document, "q 100 0 0 100 0 0 cm /Im1 Do Q\n".getBytes(StandardCharsets.US_ASCII));
+    stream.setItem(COSName.BBOX, box(100));
+    COSDictionary resources = new COSDictionary();
+    resources.setItem(COSName.XOBJECT, named("Im1", image));
+    stream.setItem(COSName.RESOURCES, resources);
+    return stream;
+  }
+
+  // The page's Helvetica plus a Type3 font whose one glyph draws the image.
+  private static COSDictionary type3Fonts(PDDocument document, COSStream image) throws IOException {
+    COSStream glyph =
+        rawStream(
+            document,
+            "1000 0 d0 q 1000 0 0 1000 0 0 cm /Im1 Do Q\n".getBytes(StandardCharsets.US_ASCII));
+    COSDictionary procs = named("g", glyph);
+    COSDictionary encoding = new COSDictionary();
+    encoding.setItem(COSName.TYPE, COSName.ENCODING);
+    COSArray differences = new COSArray();
+    differences.add(COSInteger.get(65));
+    differences.add(COSName.getPDFName("g"));
+    encoding.setItem(COSName.DIFFERENCES, differences);
+    COSDictionary glyphResources = new COSDictionary();
+    glyphResources.setItem(COSName.XOBJECT, named("Im1", image));
+    COSArray matrix = new COSArray();
+    for (float value : new float[] {0.001f, 0, 0, 0.001f, 0, 0}) {
+      matrix.add(new COSFloat(value));
+    }
+    COSArray widths = new COSArray();
+    widths.add(COSInteger.get(1000));
+    COSDictionary font = new COSDictionary();
+    font.setItem(COSName.TYPE, COSName.FONT);
+    font.setItem(COSName.SUBTYPE, COSName.TYPE3);
+    font.setItem(COSName.FONT_BBOX, box(1000));
+    font.setItem(COSName.FONT_MATRIX, matrix);
+    font.setItem(COSName.CHAR_PROCS, procs);
+    font.setItem(COSName.ENCODING, encoding);
+    font.setInt(COSName.FIRST_CHAR, 65);
+    font.setInt(COSName.LAST_CHAR, 65);
+    font.setItem(COSName.WIDTHS, widths);
+    font.setItem(COSName.RESOURCES, glyphResources);
+    COSDictionary fonts = new COSDictionary();
+    fonts.setItem(COSName.getPDFName("F1"), font());
+    fonts.setItem(COSName.getPDFName("T3"), font);
+    return fonts;
+  }
+
+  private static COSStream flateImage(PDDocument document) throws IOException {
+    COSStream image = imageDictionary(document);
+    COSArray filters = new COSArray();
+    filters.add(COSName.FLATE_DECODE);
+    filters.add(COSName.FLATE_DECODE);
+    image.setItem(COSName.FILTER, filters);
+    try (OutputStream out = image.createRawOutputStream()) {
+      out.write(deflate(zerosDeflated(20_000L * 20_000 * 3)));
+    }
+    return image;
+  }
+
+  private static COSStream encodedImage(PDDocument document, String filter, byte[] data)
+      throws IOException {
+    COSStream image = imageDictionary(document);
+    image.setItem(COSName.FILTER, COSName.getPDFName(filter));
+    try (OutputStream out = image.createRawOutputStream()) {
+      out.write(data);
+    }
+    return image;
+  }
+
+  private static COSStream imageDictionary(PDDocument document) {
+    COSStream image = document.getDocument().createCOSStream();
+    image.setItem(COSName.TYPE, COSName.XOBJECT);
+    image.setItem(COSName.SUBTYPE, COSName.IMAGE);
+    image.setInt(COSName.WIDTH, 20_000);
+    image.setInt(COSName.HEIGHT, 20_000);
+    image.setInt(COSName.BITS_PER_COMPONENT, 8);
+    image.setItem(COSName.COLORSPACE, COSName.DEVICERGB);
+    return image;
+  }
+
+  private static COSStream rawStream(PDDocument document, byte[] data) throws IOException {
+    COSStream stream = document.getDocument().createCOSStream();
+    try (OutputStream out = stream.createRawOutputStream()) {
+      out.write(data);
+    }
+    return stream;
+  }
+
+  // ASCIIHex on top of the two Flate layers, so the data can never contain "EI".
+  private static String inlineImage() {
+    byte[] data = deflate(zerosDeflated(20_000L * 20_000 * 3));
+    StringBuilder hex = new StringBuilder(data.length * 2 + 1);
+    for (byte value : data) {
+      hex.append(String.format("%02X", value & 0xFF));
+    }
+    hex.append('>');
+    return "q 100 0 0 100 300 300 cm\nBI /W 20000 /H 20000 /BPC 8 /CS /RGB /F [/AHx /Fl /Fl]\nID\n"
+        + hex
+        + "\nEI\nQ\n";
+  }
+
+  // A JPEG 2000 codestream start: SOC, then SIZ claiming 60,000 x 60,000 pixels in 3 components.
+  private static byte[] jpx() {
+    return bytes(
+        0xFF, 0x4F, 0xFF, 0x51, 0x00, 0x2F, 0x00, 0x00, 0x00, 0x00, 0xEA, 0x60, 0x00, 0x00, 0xEA,
+        0x60, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xEA, 0x60, 0x00, 0x00,
+        0xEA, 0x60, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x07, 0x01, 0x01,
+        0x07, 0x01, 0x01, 0x07, 0x01, 0x01, 0xFF, 0xD9);
+  }
+
+  // A JBIG2 page information segment claiming a 60,000 x 60,000 page.
+  private static byte[] jbig2Page() {
+    return bytes(
+        0x00, 0x00, 0x00, 0x01, 0x30, 0x00, 0x01, 0x00, 0x00, 0x00, 0x13, 0x00, 0x00, 0xEA, 0x60,
+        0x00, 0x00, 0xEA, 0x60, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00);
+  }
+
+  // A JBIG2 end-of-file segment as the globals stream.
+  private static byte[] jbig2Globals() {
+    return bytes(0x00, 0x00, 0x00, 0x00, 0x33, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00);
+  }
+
+  // A baseline JPEG header whose frame claims 65,535 x 65,535 pixels, then end of image.
+  private static byte[] dct() {
+    return bytes(
+        0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x11, 0x08, 0xFF, 0xFF, 0xFF, 0xFF, 0x03, 0x01, 0x11, 0x00,
+        0x02, 0x11, 0x00, 0x03, 0x11, 0x00, 0xFF, 0xD9);
+  }
+
+  private static byte[] bytes(int... values) {
+    byte[] out = new byte[values.length];
+    for (int i = 0; i < values.length; i++) {
+      out[i] = (byte) values[i];
+    }
+    return out;
+  }
+
+  private static COSArray box(int size) {
+    COSArray box = new COSArray();
+    box.add(COSInteger.get(0));
+    box.add(COSInteger.get(0));
+    box.add(COSInteger.get(size));
+    box.add(COSInteger.get(size));
+    return box;
+  }
+
+  private static COSDictionary named(String name, COSStream stream) {
+    COSDictionary dictionary = new COSDictionary();
+    dictionary.setItem(COSName.getPDFName(name), stream);
+    return dictionary;
+  }
+
+  /**
+   * The PDF with its {@code startxref} offset pointing past the real table, so PDFBox logs a
+   * warning and rebuilds the table by scanning the file.
+   */
+  static byte[] withBrokenXrefOffset(byte[] pdf) {
+    String text = new String(pdf, StandardCharsets.ISO_8859_1);
+    int start = text.lastIndexOf("startxref");
+    int end = text.indexOf("%%EOF", start);
+    String fixed =
+        text.substring(0, start) + "startxref\n" + (pdf.length * 4L) + "\n" + text.substring(end);
+    return fixed.getBytes(StandardCharsets.ISO_8859_1);
+  }
+
+  /**
+   * One page whose text uses a TrueType font that is not embedded, so PDFBox looks for a system
+   * font to stand in and builds its font cache.
+   */
+  static byte[] nonEmbeddedTrueType(String line) {
+    try (PDDocument document = document()) {
+      PDPage page = page(document, Page.letter());
+      COSDictionary font = new COSDictionary();
+      font.setItem(COSName.TYPE, COSName.FONT);
+      font.setItem(COSName.SUBTYPE, COSName.TRUE_TYPE);
+      font.setItem(COSName.BASE_FONT, COSName.getPDFName("SyntheticMissingSans"));
+      font.setItem(COSName.ENCODING, COSName.WIN_ANSI_ENCODING);
+      COSDictionary fonts = new COSDictionary();
+      fonts.setItem(COSName.getPDFName("TT1"), font);
+      page.getResources().getCOSObject().setItem(COSName.FONT, fonts);
+      appendContent(document, page, "BT /TT1 10 Tf 20 700 Td (" + line + ") Tj ET\n");
+      document.addPage(page);
+      return save(document);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
   }
 
   private static PDDocument document() {

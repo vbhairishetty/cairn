@@ -2,6 +2,7 @@ package app.cairn.extract.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.cairn.extract.internal.ExtractTestPdfs.Placement;
 import java.io.ByteArrayInputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -10,12 +11,16 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.util.unit.DataSize;
 
 /**
  * Criterion 3 (TM-01): the real child under a 64 MB heap extracts the text of a page that carries a
- * 1.2 GB image, because it never decodes images; a negative control that does decode the image
- * under the same heap runs out of memory, which proves the file would exhaust the heap.
+ * huge image in each tested placement (image XObject, inline image, form XObject, Type3 glyph, JPX,
+ * JBIG2 with globals, DCT, soft mask, tiling pattern), because it never decodes images. A negative
+ * control that decodes the Flate image under the same heap runs out of memory, which proves the
+ * file would exhaust the heap.
  */
 class ImageStreamNotDecodedTest {
 
@@ -25,16 +30,19 @@ class ImageStreamNotDecodedTest {
 
   @TempDir Path dataDir;
 
-  @Test
-  void theFileIsSmallButItsImageDecodesToOverAGigabyte() {
-    byte[] pdf = ExtractTestPdfs.hugeImageWithTextLine(LINE);
-
-    assertThat(pdf.length).isLessThan(64 * 1024);
+  @ParameterizedTest
+  @EnumSource(Placement.class)
+  void everyPlacementIsASmallFile(Placement placement) {
+    assertThat(ExtractTestPdfs.imageBomb(placement, LINE).length).isLessThan(64 * 1024);
   }
 
-  @Test
-  void theRealChildWithA64MegabyteHeapExtractsTheTextLine() {
-    byte[] pdf = ExtractTestPdfs.hugeImageWithTextLine(LINE);
+  /**
+   * The production command and flags, with a 64 MB heap: the text comes back, no image is decoded.
+   */
+  @ParameterizedTest
+  @EnumSource(Placement.class)
+  void theRealChildWithA64MegabyteHeapExtractsTheTextLine(Placement placement) {
+    byte[] pdf = ExtractTestPdfs.imageBomb(placement, LINE);
 
     ExtractionResult result =
         extractor(TextExtractorMain.class.getName())
@@ -42,9 +50,8 @@ class ImageStreamNotDecodedTest {
 
     assertThat(result).isInstanceOf(ExtractionResult.Cells.class);
     assertThat(((ExtractionResult.Cells) result).cells())
-        .singleElement()
         .extracting(ExtractedCell::text)
-        .isEqualTo(LINE);
+        .contains(LINE);
   }
 
   @Test
