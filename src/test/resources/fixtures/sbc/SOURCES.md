@@ -143,7 +143,8 @@ a bad date.
 | `preferred_brand_rx`, `non_preferred_brand_rx` | in | 3 | 40% coinsurance with minimum & maximum/prescripti on, deductible doesn't apply: $10 minimum & $100 maximum (retail), $20 minimum & $200 maximum (mail order) |
 | `specialty_rx` | in | 3 | Applicable cost as noted above for generic or brand drugs |
 | `mental_health_outpatient` | both | 4 | Office: $15 copay/visit, deductible doesn't apply: other outpatient services: no charge |
-| `childbirth_facility` | both | 4 | 10% (in) or 40% (out) coinsurance after $200 copay/ stay, deductible doesn't apply; copay waived for newborn hospital expenses |
+| `childbirth_facility` | in | 4 | 10% coinsurance after $200 copay/ stay, deductible doesn't apply; copay waived for newborn hospital expenses |
+| `childbirth_facility` | out | 4 | 40% coinsurance after $200 copay/ stay, deductible doesn't apply; copay waived for newborn hospital expenses |
 
 Coverage examples that reach these rows (CMS claim categories in
 `src/main/resources/rules/sbc-coverage-examples.yaml`): all three. Having a baby uses
@@ -214,7 +215,8 @@ fracture uses `generic_rx`. Under the current grammar all three are `unmappable`
 | `preferred_brand_rx` | out | 2 | 30% copay/prescription + 40% coinsurance (retail), not covered (mail) |
 | `non_preferred_brand_rx` | in | 2 | Non-pref. generic: 50% coinsurance Non-pref. brand: 50% coinsurance Non-pref. specialty: 50% coinsurance |
 | `non_preferred_brand_rx` | out | 2 | Non-pref. generic: 50% coinsurance + 40% coinsurance (retail), not covered (mail) Non-pref. brand: 50% coinsurance + 40% coinsurance (retail), not covered (mail) Non-pref. specialty: Not covered |
-| `urgent_care` | both | 3 | Hospital-based: $150 copay/visit + 20% coinsurance Freestanding center: 20% (in) or 50% (out) coinsurance |
+| `urgent_care` | in | 3 | Hospital-based: $150 copay/visit + 20% coinsurance Freestanding center: 20% coinsurance |
+| `urgent_care` | out | 3 | Hospital-based: $150 copay/visit + 20% coinsurance Freestanding center: 50% coinsurance |
 | `mental_health_outpatient` | in | 3 | Office Visit: $25 copay/visit Facility: 20% coinsurance |
 | `rehabilitation`, `habilitation` | in | 4 | Outpatient: $50 copay/visit Inpatient: 20% coinsurance |
 
