@@ -247,6 +247,17 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
   share a module (premiums with price assumptions, profile with the free-benefits checklist).
   Next checkpoint Mon 2026-12-07: if the engine and reconciliation are not merged, ask whether
   the plan diff or the OPT timeline moves to v0.1.1.
+- Engine card (T-021 review R2, R4): Premera exempts copayments from the deductible, so for its
+  "$150 copay/visit + 20% coinsurance" ER rule the deductible applies to the coinsurance part
+  only (test `copayPlusCoinsuranceAppliesDeductibleToCoinsurancePartWhenPlanExemptsCopays`: unmet
+  $1,250 deductible, $357.31 claim gives copay $150.00, deductible $207.31, coinsurance $0.00);
+  and pharmacy rules use the `rx_deductible` when the plan prints one (test
+  `rxRuleUsesRxDeductibleWhenPlanPrintsOne`: $300 brand claim gives a $250 deductible). Decide in
+  the engine card whether this needs a v3 field or plan-level facts; do not guess.
+- Reconciliation card (T-021 review R3): the reviewer's hand simulation of Aetna's baby and
+  fracture examples does not match Aetna's printed Copayments and Deductibles even with every row
+  parsed (baby copays $200 vs $10 printed; fracture deductible $100 vs $0, copays at least $225 vs
+  $80). Test `aetnaFractureCoverageExampleMatchesPrintedFields` must settle it with the engine.
 - After v0.1.0 (director, 2026-12-01): upgrade Spring Boot 4.1.3 to 4.2.x and Spring Modulith
   2.1.3 to 2.2.x together in one card (Modulith 2.2 is built against Boot 4.2), with full
   review and an ADR 0005 and `CLAUDE.md` update (Dependabot #25 and #23 closed); upgrade the

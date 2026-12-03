@@ -135,7 +135,7 @@ a bad date.
   $3,600" limit, recorded as `rx_oop_max` in network (prescriptions are not covered out of
   network).
 
-### Cells the grammar does not cover (for the parser and prescription grammar cards)
+### Cells the grammar does not cover (for the parser and multi-part cell cards)
 
 | Service | Network | Page | Cell text |
 | --- | --- | --- | --- |
@@ -145,8 +145,11 @@ a bad date.
 | `mental_health_outpatient` | both | 4 | Office: $15 copay/visit, deductible doesn't apply: other outpatient services: no charge |
 | `childbirth_facility` | both | 4 | 10% (in) or 40% (out) coinsurance after $200 copay/ stay, deductible doesn't apply; copay waived for newborn hospital expenses |
 
-Coverage examples that use these rows: managing diabetes (prescriptions) and having a baby
-(childbirth facility).
+Coverage examples that reach these rows (CMS claim categories in
+`src/main/resources/rules/sbc-coverage-examples.yaml`): all three. Having a baby uses
+`generic_rx` and `childbirth_facility`; managing diabetes uses the prescription rows; a simple
+fracture uses `generic_rx`. Under the current grammar all three are `unmappable`; T-024
+(multi-part cells) is meant to make baby and fracture parse.
 
 ### Checks
 
@@ -174,8 +177,8 @@ Coverage examples that use these rows: managing diabetes (prescriptions) and hav
 - Cell text was read from page images rendered by Apache PDFBox 3.0.8 (110 dpi) and checked
   against PDFBox's text extraction: every `source.text` and `limits_note.text` is found in the
   page's extracted text after collapsing whitespace. The Kaiser conventions apply (lines joined
-  by single spaces, nothing else changed), so a word broken without a hyphen keeps the space
-  ("maximum/prescripti on"), and a hyphen at a line end keeps it ("non- emergency").
+  by single spaces, nothing else changed), so a word broken without a hyphen keeps the space,
+  and a hyphen at a line end keeps it.
 - Format: plan format v2 (`cairn-plan-v2.json`, T-023).
 - Types follow the section 3 grammar with the director's spelling variants (2026-12-02):
   "doesn't" for "does not", a comma for a semicolon, "+" for plus, and "N% coinsurance after $X
@@ -202,20 +205,24 @@ Coverage examples that use these rows: managing diabetes (prescriptions) and hav
 - The coverage examples print "*$400" and "*$1,300" for deductibles, the asterisk pointing to the
   pharmacy deductible; `source.text` keeps the asterisk.
 
-### Cells the grammar does not cover (for the parser and prescription grammar cards)
+### Cells the grammar does not cover (for the parser and multi-part cell cards)
 
 | Service | Network | Page | Cell text |
 | --- | --- | --- | --- |
 | `generic_rx` | in | 2 | $9 copay/prescription (retail), $27 copay/prescription (mail) |
 | `generic_rx` | out | 2 | $9 copay/prescription + 40% coinsurance (retail), not covered (mail) |
 | `preferred_brand_rx` | out | 2 | 30% copay/prescription + 40% coinsurance (retail), not covered (mail) |
-| `non_preferred_brand_rx` | both | 2 | Non-pref. generic, brand and specialty lines (see the golden file) |
+| `non_preferred_brand_rx` | in | 2 | Non-pref. generic: 50% coinsurance Non-pref. brand: 50% coinsurance Non-pref. specialty: 50% coinsurance |
+| `non_preferred_brand_rx` | out | 2 | Non-pref. generic: 50% coinsurance + 40% coinsurance (retail), not covered (mail) Non-pref. brand: 50% coinsurance + 40% coinsurance (retail), not covered (mail) Non-pref. specialty: Not covered |
 | `urgent_care` | both | 3 | Hospital-based: $150 copay/visit + 20% coinsurance Freestanding center: 20% (in) or 50% (out) coinsurance |
 | `mental_health_outpatient` | in | 3 | Office Visit: $25 copay/visit Facility: 20% coinsurance |
 | `rehabilitation`, `habilitation` | in | 4 | Outpatient: $50 copay/visit Inpatient: 20% coinsurance |
 
-Coverage examples that use these rows: managing diabetes (prescriptions) and a simple fracture
-(rehabilitation).
+Coverage examples that reach these rows (CMS claim categories in
+`src/main/resources/rules/sbc-coverage-examples.yaml`): all three. Having a baby uses
+`generic_rx`; managing diabetes uses the prescription rows; a simple fracture uses `generic_rx`
+and `rehabilitation`. Under the current grammar all three are `unmappable`; T-024 (multi-part
+cells) is meant to make baby and fracture parse.
 
 ### Checks
 
