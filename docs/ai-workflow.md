@@ -22,10 +22,10 @@ rewritten except to correct a factual error.
 
 | Measure | Count |
 | --- | --- |
-| Tasks merged | 20 |
-| Review rounds (total) | 61 |
-| Reviewer findings (High / Medium / Low) | 4 / 50 / 166 |
-| Security findings (High / Medium / Low) | 2 / 19 / 93 |
+| Tasks merged | 21 |
+| Review rounds (total) | 63 |
+| Reviewer findings (High / Medium / Low) | 4 / 53 / 170 |
+| Security findings (High / Medium / Low) | 2 / 19 / 94 |
 | Agent outputs rejected by the orchestrator | 1 |
 | CI failures after local gates passed | 5 |
 
@@ -632,3 +632,28 @@ rewritten except to correct a factual error.
   `architecture.md` edit.
 - Interview note: "Changing a schema version is easy; finding every document that still points
   at the old one is the real work."
+
+### T-021: Write hand-checked golden files for the Aetna and Premera SBCs (2026-12-03)
+- Pull request: https://github.com/vbhairishetty/cairn/pull/33 (also carried the T-023
+  close-out, the widened T-024 scope and T-019 criterion 16)
+- Implementer: the orchestrator (the card assigns golden data to it, as in T-006); rounds: 2
+- Most important finding (review R1, Medium): the orchestrator's notes said only one coverage
+  example per new SBC used an unparsed row. Mapping each scenario's CMS claim categories showed
+  all three do, because the baby and fracture examples also use generic prescriptions. Raised
+  with the director, who widened T-024 to multi-part cells.
+- Writing the files surfaced three director decisions before review: the v1 plan format could not
+  hold Premera's open-ended period or either plan's pharmacy limits (T-023, plan format v2);
+  Premera exempts copayments from the deductible (bare copays get `deductible_applies: false`);
+  and rehabilitation and childbirth cells split by setting or carrying a waiver clause.
+- Reviewer findings: 0 High, 3 Medium, 4 Low. The reviewer re-read every value from page images
+  (all matched) and hand-simulated Aetna's baby and fracture examples: Aetna's printed
+  Copayments and Deductibles do not follow its own table (R3; the director kept Aetna and
+  moved the decision to the Dec 7 checkpoint).
+- Security findings: 0 High, 0 Medium, 1 Low: the log-privacy scan only knew Kaiser's text;
+  added to T-019 as criterion 16.
+- Rejected: nothing.
+- CI: passed first time.
+- Director decisions: decisions a, b, c (spelling variants, multi-part cell card, plan format v2);
+  Premera 1a and 2a; widening T-024; R3a; T-019 criterion 16.
+- Interview note: "Hand-checking three insurers' tables found that one insurer's own worked
+  examples don't follow its own table."
