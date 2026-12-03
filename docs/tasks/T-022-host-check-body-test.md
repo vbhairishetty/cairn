@@ -43,8 +43,12 @@ chance while the test still fails if anything reads a request body before the Ho
 3. Given the old byte-bound assertion, Then it is removed; the test's name and Javadoc say what
    it now proves.
 4. Given mutations in a throwaway copy, When `spring.mvc.formcontent.filter.enabled` is set back
-   to true, or `HostHeaderFilter`'s order is moved after the security chain, Then criterion 1's
-   test fails (no response within 5 seconds, or not `421`); the report shows each failure.
+   to true, or `HostHeaderFilter`'s order is moved after the security chain, Then the two tests
+   together catch both: the moved Host check fails criterion 1's test (not `421`), and the form
+   content filter fails criterion 2's test (no response within 5 seconds), because the Host check
+   answers a foreign host before the form filter runs. The report shows each failure. (Corrected
+   by the orchestrator on 2026-12-03 after the implementer showed the original wording could not
+   hold.)
 5. Given the fixed test, When the class runs 50 times in a loop (a throwaway harness, not
    committed), Then it never fails; the report shows the count and the command.
 
