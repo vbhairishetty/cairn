@@ -8,4 +8,9 @@ class ExtractionException extends RuntimeException {
   ExtractionException(String message) {
     super(message);
   }
+
+  /** No cause, and suppressed exceptions are dropped when {@code enableSuppression} is false. */
+  ExtractionException(String message, boolean enableSuppression) {
+    super(message, null, enableSuppression, true);
+  }
 }

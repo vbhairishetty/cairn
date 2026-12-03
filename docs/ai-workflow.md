@@ -22,10 +22,10 @@ rewritten except to correct a factual error.
 
 | Measure | Count |
 | --- | --- |
-| Tasks merged | 21 |
-| Review rounds (total) | 63 |
-| Reviewer findings (High / Medium / Low) | 4 / 53 / 170 |
-| Security findings (High / Medium / Low) | 2 / 19 / 94 |
+| Tasks merged | 22 |
+| Review rounds (total) | 64 |
+| Reviewer findings (High / Medium / Low) | 4 / 53 / 173 |
+| Security findings (High / Medium / Low) | 2 / 19 / 96 |
 | Agent outputs rejected by the orchestrator | 1 |
 | CI failures after local gates passed | 5 |
 
@@ -657,3 +657,24 @@ rewritten except to correct a factual error.
   Premera 1a and 2a; widening T-024; R3a; T-019 criterion 16.
 - Interview note: "Hand-checking three insurers' tables found that one insurer's own worked
   examples don't follow its own table."
+
+### T-022: Make the foreign-host large-body test independent of socket buffers (2026-12-03)
+- Pull request: https://github.com/vbhairishetty/cairn/pull/34 (also carried the T-021 close-out)
+- Implementer: sde1-implementer (Sonnet); rounds: 1
+- Most important finding (implementer): the card's criterion 4 could not hold. A foreign Host is
+  refused before the form content filter runs, so only the loopback test can catch that filter
+  being turned back on. The orchestrator corrected its card; both reviewers confirmed the wording.
+- Reviewer findings: 0 High, 0 Medium, 3 Low (a stale TASKS note, an unclear error on an empty
+  response, TM-11 provenance). The reviewer repeated both tests 1,000 times under a load average
+  of 25 (2,087 runs, no failures, slowest answer 0.1 s against 5 s) and showed Tomcat's own 60 s
+  timeout answers 400, so a blocked read can never pass.
+- Security findings: 0 High, 0 Medium, 2 Low (draining after a refusal is untested; only
+  urlencoded PUTs are probed). The new tests also catch a filter that reads 1 byte or 1 MB early,
+  which the old byte bound likely missed.
+- Rejected: nothing.
+- CI: passed first time. Locally, the first full build hit a one-off 198 s timeout in the
+  unrelated `UploadLimitsSecurityTest` under load; it passed alone and on rerun. Not retried away:
+  the director approved T-025 to measure the parse limit under load.
+- Director decisions: T-025.
+- Interview note: "The old test measured how many bytes the operating system let through; the new
+  one asks whether the server answered before reading, which no amount of load can fake."

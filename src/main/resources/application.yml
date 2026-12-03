@@ -69,6 +69,15 @@ cairn:
     # Registers the extraction job handler. Tests that bring their own handler for extract jobs
     # turn it off, since the worker refuses two handlers for one type.
     handler-enabled: true
+    # Owner-only folder for the temporary copy each extraction hands to its child process.
+    work-dir: ${cairn.documents.data-dir}/extract
+    # Heap limit of the child that opens each PDF for text; a file that needs more is refused as
+    # decompression_limit.
+    max-heap: 256MB
+    # Most child output read; more fails the attempt.
+    max-output: 4MB
+    # Longest one child may run; well inside cairn.jobs.handler-timeout (5 minutes).
+    parse-timeout: 30s
 
 logging:
   level:

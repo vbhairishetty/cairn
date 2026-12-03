@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.springframework.boot.json.JsonParserFactory;
 
 /**
@@ -16,8 +17,8 @@ import org.springframework.boot.json.JsonParserFactory;
  */
 public final class LogPrivacyScan {
 
-  private static final Path GOLDEN =
-      Path.of("src/test/resources/fixtures/sbc/kaiser-seattle-most-standard-2026.golden.json");
+  private static final Path GOLDEN_FOLDER = Path.of("src/test/resources/fixtures/sbc");
+  private static final String GOLDEN_SUFFIX = ".golden.json";
 
   // Print forms of records that carry values.
   private static final List<String> PRINT_FORMS =
@@ -34,9 +35,25 @@ public final class LogPrivacyScan {
 
   private LogPrivacyScan() {}
 
-  /** Golden source.text values longer than 20 characters, and dollar amounts of 4 or more. */
-  static Map<String, String> documentValues() {
+  /**
+   * Golden source.text values longer than 20 characters, and dollar amounts of 4 or more, from
+   * every golden file. Each is named by its file and index only, for example {@code
+   * premera-standard-ppo-2026.golden.json source.text #3}.
+   */
+  public static Map<String, String> documentValues() {
     return DOCUMENT_VALUES;
+  }
+
+  /** The golden files the values come from, sorted by name. */
+  static List<Path> goldenFiles() {
+    try (Stream<Path> files = Files.list(GOLDEN_FOLDER)) {
+      return files
+          .filter(file -> file.getFileName().toString().endsWith(GOLDEN_SUFFIX))
+          .sorted()
+          .toList();
+    } catch (IOException e) {
+      throw new UncheckedIOException("cannot list the golden files", e);
+    }
   }
 
   /** Returns the names of the forbidden values found in the text. */
@@ -66,32 +83,47 @@ public final class LogPrivacyScan {
   }
 
   private static Map<String, String> loadDocumentValues() {
-    try {
-      Map<String, String> found = new LinkedHashMap<>();
-      collect(
-          JsonParserFactory.getJsonParser().parseMap(Files.readString(GOLDEN)),
-          found,
-          new int[] {0});
-      if (found.isEmpty()) {
-        throw new IllegalStateException("no golden source values found");
-      }
-      return found;
-    } catch (IOException e) {
-      throw new UncheckedIOException("cannot read the golden file", e);
-    }
+    return loadDocumentValues(goldenFiles());
   }
 
-  private static void collect(Object node, Map<String, String> found, int[] index) {
+  /** The values of the given golden files; fails if there are none or a file has none. */
+  static Map<String, String> loadDocumentValues(List<Path> files) {
+    if (files.isEmpty()) {
+      throw new IllegalStateException("no golden files found");
+    }
+    Map<String, String> found = new LinkedHashMap<>();
+    for (Path file : files) {
+      Map<String, String> values = new LinkedHashMap<>();
+      String prefix = file.getFileName() + " source.text #";
+      try {
+        collect(
+            JsonParserFactory.getJsonParser().parseMap(Files.readString(file)),
+            prefix,
+            values,
+            new int[] {0});
+      } catch (IOException e) {
+        throw new UncheckedIOException("cannot read a golden file", e);
+      }
+      if (values.isEmpty()) {
+        throw new IllegalStateException(
+            "a golden file has no source values: " + file.getFileName());
+      }
+      found.putAll(values);
+    }
+    return found;
+  }
+
+  private static void collect(Object node, String prefix, Map<String, String> found, int[] index) {
     if (node instanceof Map<?, ?> map) {
       Object source = map.get("source");
       if (source instanceof Map<?, ?> sourceMap && sourceMap.get("text") instanceof String text) {
         if (text.length() > 20 || (text.startsWith("$") && text.length() >= 4)) {
-          found.put("golden source.text #" + index[0]++, text);
+          found.put(prefix + index[0]++, text);
         }
       }
-      map.values().forEach(child -> collect(child, found, index));
+      map.values().forEach(child -> collect(child, prefix, found, index));
     } else if (node instanceof List<?> list) {
-      list.forEach(child -> collect(child, found, index));
+      list.forEach(child -> collect(child, prefix, found, index));
     }
   }
 }

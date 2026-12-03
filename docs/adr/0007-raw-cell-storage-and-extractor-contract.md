@@ -90,6 +90,48 @@ cards have input. Several choices here change public APIs or cross module lines:
   check and the commit; the job is then recorded as `parse_timeout` while a complete, valid
   set is committed. Between the T-018 and T-019
   merges every upload ends with a failed extraction job.
-- Follow-ups: T-019 replaces `UnavailableCellExtractor`. The delete-everything card calls
+- Follow-ups: T-019 replaced `UnavailableCellExtractor` (see the addendum below). The delete-everything card calls
   `RawCells.deleteAll()` after committing the document deletions. The normalize card adds a
   read method to `RawCells`.
+
+## Addendum: the isolated extractor (T-019, 2026-12-03)
+
+- `IsolatedTextExtractor` is the one `CellExtractor` bean. It copies the stored PDF (at most the
+  10 MB upload limit) to an owner-only `extract-<uuid>.part`, created with `CREATE_NEW` directly in
+  the owner-only `cairn.extract.work-dir` (default `extract` in the data directory), and starts
+  `TextExtractorMain` as a separate JVM: the same fixed flags as the upload inspector,
+  `-Dpdfbox.fontcache=<work folder>` (so PDFBox saves its list of system fonts there, not in the
+  user's home folder), the classpath with every entry made absolute, the main class directly or through Spring Boot's
+  `PropertiesLauncher` in the executable jar, the work folder as working directory, an
+  environment of only `LANG=C.UTF-8`, stdin closed and stderr discarded. It waits itself for
+  `cairn.extract.parse-timeout` (30 seconds, 1 second to 2 minutes) while a named thread reads
+  stdout up to `cairn.extract.max-output` (4 MB, 1 to 16 MB) plus one byte, then kills and waits
+  for the child, closes and joins the reader, and deletes the copy, in that order.
+- The child uses only `PDFTextStripper` through one subclass (`TextLineStripper`) and never
+  renders or decodes images. A real child under a 64 MB heap returns the text beside a huge image
+  in each placement tested: a Flate image XObject, an inline Flate image, an image in a form
+  XObject, in a Type3 glyph, behind a soft mask or in a tiling pattern, and JPX, JBIG2 (with
+  globals) and DCT streams whose headers claim huge sizes. Placements not in that list are not
+  proven. It prints one token line (`needs_ocr` when the text averages under
+  50 characters a page, `encrypted_pdf`, `too_many_pages`) or 1 to 20,000 JSON lines of exactly
+  `page`, `section`, `row`, `col`, `text` and `bbox`, one per visual line, with section `other`
+  and column 0 for now.
+- Exit table: 0 is the output; 3 (out of memory) is `decompression_limit`; 4 (the child's own
+  deadline) and the parent's time limit are `parse_timeout`; 5 (unreadable PDF), any other exit,
+  the output cap, a reader failure and any grammar or cap violation are one
+  `ExtractionFailedException` with a fixed message and no cause, retried as `internal_error`.
+- `ExtractorOutputParser` is strict: UTF-8 with `REPORT`, 16 KB a line, Jackson with strict
+  duplicate detection, no trailing tokens, no scalar coercion, string length 8,000 and nesting
+  depth 2, and field checks matching `raw_cell` (text already collapsed, no control characters,
+  box numbers finite from 0 to 10,000, page never decreasing, row increasing within a page,
+  unique positions). The page bound is the page limit the child was given, since the grammar
+  carries no page count.
+- The work folder holds only generated work files and `.pdfbox.cache`. Startup refuses an
+  existing folder with anything else in it (fixed message) instead of changing a shared folder's
+  permissions. The startup cleaner deletes only names matching the generated pattern and keeps
+  the font cache, which lists system font files only, holds no document data, and spares each
+  child a font scan; delete-everything may remove it, and the next child rebuilds it.
+- Residual risk: the child runs as the same OS user and can read the data directory. It bounds
+  memory, time and output, but it is not a sandbox. A legitimate document over a cap fails as
+  `internal_error`; real SBCs are far below the caps (the Kaiser SBC prints well under 1 MB and
+  5,000 lines). One more JVM of up to 256 MB can run beside the two upload children.
