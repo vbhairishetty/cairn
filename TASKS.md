@@ -29,8 +29,8 @@ cards (DRAFT to READY) in `/plan-day`.
 | T-018 | Store raw cells and publish `CellsExtracted` from the extraction job | sde2-implementer | DONE (PR #31) | - |
 | T-019 | Extract text lines from PDFs in an isolated child process | sde2-implementer | READY | T-018, T-020 |
 | T-020 | Aetna and Premera SBC fixtures, CI fetch, no-PDF guard | sde1-implementer | DONE (PR #30) | - |
-| T-021 | Hand-checked golden files for the Aetna and Premera SBCs | orchestrator | IN_REVIEW (PR #33) | T-020, T-023 |
-| T-022 | Make the foreign-host large-body test independent of socket buffers | sde1-implementer | READY | - |
+| T-021 | Hand-checked golden files for the Aetna and Premera SBCs | orchestrator | DONE (PR #33) | T-020, T-023 |
+| T-022 | Make the foreign-host large-body test independent of socket buffers | sde1-implementer | IN_REVIEW (PR #34) | - |
 | T-023 | Plan format version 2: pharmacy limits and open-ended coverage periods | sde1-implementer | DONE (PR #32) | - |
 
 ## Day 2 onward
@@ -197,9 +197,16 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
 - From T-014 (security S3), for the dashboard card: paths outside `/api` still accept the CSRF
   token from a `_csrf` form field; keep every state-changing endpoint under `/api/**`, or make
   CSRF header-only everywhere, with a CsrfSecurityTest case per dashboard form.
-- From T-014 (review): `foreignHostPutWithAHugeFormBodyIsRefusedBeforeTheBodyIsRead` bounds bytes
-  written at 8 MB (measured 2 to 4 MB on macOS); if it turns flaky on Linux CI, check the bound
-  against socket buffer sizes before the code.
+- From T-022 (reviews, Low): nothing checks that the server closes the connection after a
+  421 instead of draining a huge body (a `server.tomcat.max-swallow-size: -1` change would only hold
+  a worker thread; test `foreignHostPutConnectionIsClosedAfterTheRefusal`); add head-only foreign
+  Host POST variants with multipart and JSON bodies; `RawHttp.parse("")` should fail with "no
+  response" instead of an index error. (Replaces the T-014 byte-bound note; T-022 removed that
+  test.)
+- Proposed card (T-022 review, director to approve): `UploadLimitsSecurityTest` bomb spelling
+  `SPACE_BEFORE_LINE_FEED` timed out once after 198 s under load (2026-12-03) although the parse
+  limit is 30 s; give every request in the class a timeout, repeat the spelling under CPU
+  oversubscription, record server-side time to answer, and decide whether the 30 s limit held.
 - From T-017 (review R1): no test pins that `awaitIdle(Duration.ZERO)` returns false while a
   job is running (a mutation making a zero timeout return true leaves every jobs IT green). Add
   `awaitIdleWithZeroTimeoutReturnsFalseWhileAJobIsStillRunning` to `JobWorkerPauseIT`, ideally in

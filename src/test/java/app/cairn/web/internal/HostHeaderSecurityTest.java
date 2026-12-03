@@ -33,6 +33,8 @@ class HostHeaderSecurityTest {
 
   private static final String JOB = "/api/v1/jobs/00000000-0000-0000-0000-000000000001";
 
+  private static final int ANSWER_TIMEOUT_MILLIS = 5_000;
+
   @LocalServerPort private int port;
 
   static Stream<Arguments> allowedHosts() {
@@ -201,20 +203,39 @@ class HostHeaderSecurityTest {
     assertThat(output.getAll()).doesNotContain("marker-7431");
   }
 
+  /**
+   * Sends only the head of a PUT that declares a 50 MB urlencoded body and never sends a body byte.
+   * A server that answers without reading the body replies at once; any filter that reads the body
+   * first would wait for bytes that never come, and the read times out. No buffer sizes involved.
+   */
   @Test
-  void foreignHostPutWithAHugeFormBodyIsRefusedBeforeTheBodyIsRead() throws Exception {
-    int megabyte = 1024 * 1024;
+  void foreignHostPutIsRefusedWithoutWaitingForItsBody() throws IOException {
     String head =
         RawHttp.head(
             "PUT /api/v1/documents HTTP/1.1",
             "Host: evil.example",
             "Content-Type: application/x-www-form-urlencoded",
-            "Content-Length: " + 50L * megabyte);
+            "Content-Length: " + 50L * 1024 * 1024);
 
-    RawHttp.Streamed result = RawHttp.stream(port, head, megabyte, 50);
+    RawHttp.Response response = RawHttp.sendHeadOnly(port, head, ANSWER_TIMEOUT_MILLIS);
 
-    assertThat(result.response().status()).isEqualTo(421);
-    assertThat(result.bytesWritten()).as("bytes the client wrote").isLessThan(8L * megabyte);
+    assertThat(response.status()).isEqualTo(421);
+  }
+
+  /** Same head-only request with a loopback Host: nothing before CSRF reads the body either. */
+  @Test
+  void loopbackPutWithoutATokenIsRefusedWithoutWaitingForItsBody() throws IOException {
+    String head =
+        RawHttp.head(
+            "PUT /api/v1/documents HTTP/1.1",
+            "Host: localhost",
+            "Content-Type: application/x-www-form-urlencoded",
+            "Content-Length: " + 50L * 1024 * 1024);
+
+    RawHttp.Response response = RawHttp.sendHeadOnly(port, head, ANSWER_TIMEOUT_MILLIS);
+
+    assertThat(response.status()).isEqualTo(403);
+    assertThat((String) JsonPath.read(response.body(), "$.code")).isEqualTo("csrf_failed");
   }
 
   @Test
