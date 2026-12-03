@@ -15,6 +15,8 @@ final class CellValidator {
   static final int MAX_ROW = 9_999;
   static final int MAX_COL = 99;
   static final int MAX_TEXT_CHARACTERS = 2_000;
+  // The line cap of the isolated extractor (T-019).
+  static final int MAX_CELLS = 20_000;
 
   private CellValidator() {}
 
@@ -22,6 +24,9 @@ final class CellValidator {
   static void requireValid(List<ExtractedCell> cells) {
     if (cells.isEmpty()) {
       throw new InvalidCellsException(CellRule.NO_CELLS);
+    }
+    if (cells.size() > MAX_CELLS) {
+      throw new InvalidCellsException(CellRule.TOO_MANY_CELLS);
     }
     Set<Position> seen = new HashSet<>();
     for (ExtractedCell cell : cells) {

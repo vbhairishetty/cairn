@@ -7,7 +7,8 @@ import java.util.UUID;
 interface CellExtractor {
 
   /**
-   * Extracts the cells of one document. The caller closes {@code pdf}. May throw any {@link
+   * Extracts the cells of one document. The caller closes {@code pdf}. A result with more than
+   * 20,000 cells ({@code CellValidator.MAX_CELLS}) is rejected. May throw any {@link
    * RuntimeException}; the handler treats it as a retryable failure and never logs its message.
    *
    * @param documentId used for the name of a work file only

@@ -102,6 +102,23 @@ class CellValidatorTest {
   }
 
   @Test
+  void moreThanMaxCellsIsRejected() {
+    List<ExtractedCell> cells = TestCells.cells("FAKE", CellValidator.MAX_CELLS + 1);
+
+    assertThatThrownBy(() -> CellValidator.requireValid(cells))
+        .isInstanceOfSatisfying(
+            InvalidCellsException.class,
+            e -> assertThat(e.rule()).isEqualTo(CellRule.TOO_MANY_CELLS));
+  }
+
+  @Test
+  void exactlyMaxCellsPass() {
+    List<ExtractedCell> cells = TestCells.cells("FAKE", CellValidator.MAX_CELLS);
+
+    assertThatCode(() -> CellValidator.requireValid(cells)).doesNotThrowAnyException();
+  }
+
+  @Test
   void aNullCellIsRejected() {
     assertThatThrownBy(() -> CellValidator.requireValid(Arrays.asList(cell(1, 0, 0), null)))
         .isInstanceOfSatisfying(

@@ -102,10 +102,13 @@ class ExtractionJobConcurrencyIT {
 
     assertThat(outcome).isEqualTo(JobOutcome.success());
     assertThat(lockTimeout.get()).isEqualTo("30s");
+    assertThat(RawCellRepository.DOCUMENT_LOCK_NAMESPACE)
+        .as("a document key can never equal the writers' key")
+        .isNotEqualTo(RawCellRepository.WRITERS_LOCK_NAMESPACE);
     assertThat(locks.get())
         .containsExactly(
-            RawCellRepository.LOCK_NAMESPACE + ":" + documentKey + ":ExclusiveLock",
-            RawCellRepository.LOCK_NAMESPACE + ":0:ShareLock");
+            RawCellRepository.DOCUMENT_LOCK_NAMESPACE + ":" + documentKey + ":ExclusiveLock",
+            RawCellRepository.WRITERS_LOCK_NAMESPACE + ":0:ShareLock");
   }
 
   private List<String> textPrefixes(UUID documentId) {

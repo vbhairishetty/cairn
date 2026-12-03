@@ -2,10 +2,12 @@ package app.cairn.extract.internal;
 
 import app.cairn.documents.DocumentStore;
 import app.cairn.extract.CellsExtracted;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -14,6 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Component
 class RawCellWriter {
+
+  static final Duration LOCK_WAIT = Duration.ofSeconds(30);
 
   private final RawCellRepository cells;
   private final DocumentStore documents;
@@ -31,9 +35,11 @@ class RawCellWriter {
    * synchronous listeners, all in one transaction. Returns false, having written and published
    * nothing, when the document no longer exists. Anything a listener throws rolls everything back.
    */
-  @Transactional
+  // READ COMMITTED whatever the session default: the re-check after the locks must see a document
+  // deleted while this transaction waited, which a snapshot taken before the wait would not.
+  @Transactional(isolation = Isolation.READ_COMMITTED)
   public boolean replace(UUID documentId, List<ExtractedCell> extracted) {
-    cells.limitLockWaitToThirtySeconds();
+    cells.limitLockWait(LOCK_WAIT);
     // Shared with other writers, exclusive with deleteAll(): a writer past the re-check below
     // finishes before delete-everything removes the cells.
     cells.lockWritersShared();

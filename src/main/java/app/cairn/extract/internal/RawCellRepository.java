@@ -3,6 +3,7 @@ package app.cairn.extract.internal;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Types;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -17,11 +18,17 @@ import org.springframework.stereotype.Repository;
 class RawCellRepository {
 
   /**
-   * First key of every advisory lock {@code extract} takes. Key {@code (LOCK_NAMESPACE, 0)} is held
-   * shared by each writer and exclusively by {@code deleteAll}; {@code (LOCK_NAMESPACE,
-   * hashtext(document_id::text))} is held by the one writer of a document.
+   * First key of the writers' advisory lock {@code (WRITERS_LOCK_NAMESPACE, 0)}: held shared by
+   * each writer and exclusively by {@code deleteAll}.
    */
-  static final int LOCK_NAMESPACE = 0x45585452;
+  static final int WRITERS_LOCK_NAMESPACE = 0x45585452;
+
+  /**
+   * First key of the per-document lock {@code (DOCUMENT_LOCK_NAMESPACE,
+   * hashtext(document_id::text))}, held by the one writer of a document. A separate namespace, so
+   * no document key can equal the writers' key.
+   */
+  static final int DOCUMENT_LOCK_NAMESPACE = 0x45585444;
 
   private static final int BATCH_SIZE = 500;
 
@@ -33,28 +40,31 @@ class RawCellRepository {
     this.jdbc = JdbcClient.create(jdbcTemplate);
   }
 
-  /** A lock wait longer than this fails the transaction instead of hanging the job. */
-  void limitLockWaitToThirtySeconds() {
-    jdbc.sql("set local lock_timeout = '30s'").update();
+  /** A lock wait longer than this fails the transaction instead of hanging it. */
+  void limitLockWait(Duration wait) {
+    jdbc.sql("select set_config('lock_timeout', :wait, true)")
+        .param("wait", wait.toMillis() + "ms")
+        .query()
+        .listOfRows();
   }
 
   void lockWritersShared() {
     jdbc.sql("select pg_advisory_xact_lock_shared(:namespace, 0)")
-        .param("namespace", LOCK_NAMESPACE)
+        .param("namespace", WRITERS_LOCK_NAMESPACE)
         .query()
         .listOfRows();
   }
 
   void lockWritersExclusive() {
     jdbc.sql("select pg_advisory_xact_lock(:namespace, 0)")
-        .param("namespace", LOCK_NAMESPACE)
+        .param("namespace", WRITERS_LOCK_NAMESPACE)
         .query()
         .listOfRows();
   }
 
   void lockDocument(UUID documentId) {
     jdbc.sql("select pg_advisory_xact_lock(:namespace, hashtext(cast(:documentId as text)))")
-        .param("namespace", LOCK_NAMESPACE)
+        .param("namespace", DOCUMENT_LOCK_NAMESPACE)
         .param("documentId", documentId)
         .query()
         .listOfRows();
