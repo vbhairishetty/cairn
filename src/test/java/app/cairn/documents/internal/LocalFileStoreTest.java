@@ -1,8 +1,10 @@
 package app.cairn.documents.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -54,6 +56,43 @@ class LocalFileStoreTest {
     String second = store.commit(store.createTemp());
 
     assertThat(first).isNotEqualTo(second);
+  }
+
+  @Test
+  void openReadsTheStoredFile() throws IOException {
+    LocalFileStore store = new LocalFileStore(dir);
+    Path temp = store.createTemp();
+    Files.write(temp, new byte[] {4, 5, 6});
+    String name = store.commit(temp);
+
+    byte[] read;
+    try (InputStream in = store.open(name)) {
+      read = in.readAllBytes();
+    }
+
+    assertThat(read).containsExactly(4, 5, 6);
+  }
+
+  @Test
+  void openOfANameThatIsNotGeneratedFailsWithoutNamingIt() throws IOException {
+    LocalFileStore store = new LocalFileStore(dir);
+    Files.writeString(dir.resolve("planted.pdf"), "%PDF-planted");
+
+    assertThatThrownBy(() -> store.open("../planted.pdf"))
+        .isInstanceOf(IOException.class)
+        .hasMessageNotContaining("planted");
+    assertThatThrownBy(() -> store.open("planted.pdf"))
+        .isInstanceOf(IOException.class)
+        .hasMessageNotContaining("planted");
+  }
+
+  @Test
+  void openDoesNotFollowALinkAtAGeneratedName() throws IOException {
+    LocalFileStore store = new LocalFileStore(dir);
+    Path outside = Files.writeString(dir.resolve("outside.txt"), "not a stored file");
+    Files.createSymbolicLink(dir.resolve(ORPHAN), outside);
+
+    assertThatThrownBy(() -> store.open(ORPHAN)).isInstanceOf(IOException.class);
   }
 
   @Test

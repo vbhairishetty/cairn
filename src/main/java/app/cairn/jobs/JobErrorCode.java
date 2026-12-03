@@ -10,6 +10,7 @@ public enum JobErrorCode {
   TOO_MANY_PAGES("too_many_pages", false),
   ENCRYPTED_PDF("encrypted_pdf", false),
   PARSE_TIMEOUT("parse_timeout", false),
+  DECOMPRESSION_LIMIT("decompression_limit", false),
   INTERNAL_ERROR("internal_error", true);
 
   private final String code;

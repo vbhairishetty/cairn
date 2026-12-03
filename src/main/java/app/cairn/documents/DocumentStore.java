@@ -22,6 +22,15 @@ public interface DocumentStore {
    */
   Optional<StoredDocument> find(UUID documentId);
 
+  /**
+   * Opens the stored file of the document. The caller closes the stream.
+   *
+   * @return a stream of exactly the stored bytes, or empty when no document has the id
+   * @throws DocumentStorageException when the file is missing or cannot be read; the message names
+   *     no path
+   */
+  Optional<InputStream> open(UUID documentId);
+
   /** Returns the size and page limits uploads are checked against. */
   UploadLimits limits();
 }

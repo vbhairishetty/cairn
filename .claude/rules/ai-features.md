@@ -45,6 +45,8 @@ for money, eligibility or law.
 
 ## Rule Watcher
 
+Not shipped in v0.1.0 (cut 2026-12-03, director). These rules apply if it is built later.
+
 - Runs in GitHub Actions on a schedule. It fetches only allowlisted URLs, stores a normalized
   text snapshot, compares it with the previous snapshot, and opens an issue when it changes.
 - It never edits rule data. A human approves every rule change through a pull request that

@@ -22,10 +22,10 @@ rewritten except to correct a factual error.
 
 | Measure | Count |
 | --- | --- |
-| Tasks merged | 17 |
-| Review rounds (total) | 53 |
-| Reviewer findings (High / Medium / Low) | 4 / 43 / 151 |
-| Security findings (High / Medium / Low) | 2 / 17 / 77 |
+| Tasks merged | 18 |
+| Review rounds (total) | 56 |
+| Reviewer findings (High / Medium / Low) | 4 / 46 / 158 |
+| Security findings (High / Medium / Low) | 2 / 17 / 87 |
 | Agent outputs rejected by the orchestrator | 1 |
 | CI failures after local gates passed | 5 |
 
@@ -561,3 +561,27 @@ rewritten except to correct a factual error.
 - Director decisions: approved the card; the T-014 close-out rode in this pull request.
 - Interview note: "The test was wrong, not the code: it asked a running worker whether it was
   idle, so the fix was to ask the question the way production does."
+
+### T-020: Add the Aetna and Premera SBC fixtures, fetch them in CI, guard against committed PDFs (2026-12-02)
+- Pull request: https://github.com/vbhairishetty/cairn/pull/30 (also carried the T-017
+  close-out, the T-018 to T-022 cards and the director's extraction-child sentence in
+  `security.md`)
+- Implementer: sde1-implementer (Sonnet); rounds: 3
+- Most important finding (review R1 Medium, security S1, found independently): the stub `curl`
+  in the script tests ignored its arguments, so the defenses TM-17 marked as tested (no
+  redirects, HTTPS only, curlrc ignored, 10 MB cap) could each be deleted with every test green.
+  The stub now records its arguments; round 3 also caught bundled `-fsSL` and
+  `--location-trusted`.
+- Reviewer findings: 0 High, 3 Medium, 7 Low. Others: `git ls-files` without `-z` silently
+  skipped non-ASCII names such as `résumé.bin` (R7); a root-only pathspec survived (R2); the
+  stub never checked the URL (R3).
+- Security findings: 0 High, 0 Medium, 10 Low. PDFBox opens PDFs with junk before the header or
+  no header at all, so a header check alone is bypassable; a git binary-file guard now catches
+  every compressed variant, and the all-ASCII hand-made case is recorded as residual risk.
+- Rejected: nothing. The orchestrator added the final TM-17 residual sentence itself after both
+  approvals (docs only).
+- CI: passed first time; the fetch step printed OK for all three fixtures.
+- Director decisions: the two fixtures (orchestrator's choice, approved); the CI workflow push;
+  T-022 for the flaky `HostHeaderSecurityTest` byte bound, which failed 2 of 5 quiet local runs.
+- Interview note: "A test that stubs a command but ignores how it is called proves nothing
+  about the flags that make the command safe."

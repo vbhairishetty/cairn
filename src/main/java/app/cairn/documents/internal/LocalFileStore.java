@@ -1,6 +1,7 @@
 package app.cairn.documents.internal;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
@@ -121,6 +122,15 @@ final class LocalFileStore implements FileStore {
       throw new IOException("data directory does not support atomic moves", e);
     }
     return name;
+  }
+
+  @Override
+  public InputStream open(String storageName) throws IOException {
+    if (!STORED_NAME.matcher(storageName).matches()) {
+      throw new IOException("not a generated storage name");
+    }
+    // NOFOLLOW_LINKS: a link planted at a generated name cannot point the reader elsewhere.
+    return Files.newInputStream(directory.resolve(storageName), LinkOption.NOFOLLOW_LINKS);
   }
 
   @Override

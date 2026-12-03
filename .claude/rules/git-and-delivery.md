@@ -41,7 +41,7 @@
   integration, API, architecture and security tests, JaCoCo gate, CodeQL, dependency review.
 - On merge to `main`: the same, plus the end-to-end smoke test.
 - On a `v*` tag: build and scan the Docker image, push it to GHCR, create a GitHub Release.
-- Weekly: the Rule Watcher workflow.
+- Weekly: the Rule Watcher workflow (not shipped in v0.1.0: cut 2026-12-03, director).
 - A red CI run is fixed before any new task starts on the same area.
 - Workflow files (`.github/workflows/`) change only through a task card that says so, and
   the orchestrator asks the director before pushing such a change.
