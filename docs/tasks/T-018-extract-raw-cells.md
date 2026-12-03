@@ -87,7 +87,7 @@ that implements it is T-019.
    writer, writes nothing, restores the flag, and returns `internal_error`. The window for a late
    commit is narrowed to the commit itself: if the worker's time limit passes between the last
    interrupt check and the commit, the job is recorded as failed while a complete, valid set is
-   committed; the next run replaces it. This residual risk is accepted (director, 2026-12-02) and
+   committed; a later run (for example a re-upload) replaces it. This residual risk is accepted (director, 2026-12-02) and
    recorded in ADR 0007 and TM-18.
 9. Given the cells, Then before the transaction the handler rejects: an empty list, duplicate
    (page, section, row, col), page outside 1..50, row outside 0..9999, col outside 0..99, a

@@ -77,7 +77,7 @@ Items marked *(director check)* are confirmed by the director, not by an automat
 - [ ] The diff of two years of the same plan (a public pair, or a synthetic second year) lists every changed rule with the right change category (section 7).
 - [ ] The OPT timeline test case (school plan ends 2027-06-30, employer plan starts 2027-09-01) reports 62 uninsured days and shows the 2027 subsidy rule with its primary source.
 - [ ] The `.ics` export parses with iCal4j in a test, and *(director check)* imports into Apple Calendar.
-- [ ] *(if not cut)* The Rule Watcher opens an issue in a test run when an allowlisted fixture page changes.
+- [ ] ~~*(if not cut)* The Rule Watcher opens an issue in a test run when an allowlisted fixture page changes.~~ Dropped: the Rule Watcher was cut on Dec 3, 2026 (section 13); rules keep their `verified_on` review flags.
 - [ ] Every merge passed the required CI checks (section 11) and has a security review result in its pull request.
 - [ ] Every threat in `docs/threat-model.md` that applies to a shipped feature has a passing test, and no High findings are open (severity scale in `.claude/rules/security.md`).
 - [ ] CI is green on `main`; v0.1.0 is tagged with a published Docker image.
@@ -723,7 +723,7 @@ The biggest risk is extraction quality across insurers on Day 3; the plan protec
 
 **Cut list, first to go.** Each cut names the "Done means" item or threat test it drops.
 
-Status (Nov 30, 2026): items 1 to 3 are cut. Items 4 and 5 remain on the list.
+Status (Dec 3, 2026): items 1 to 5 are cut (items 1 to 3 on Nov 30; items 4 and 5 on Dec 3, director, after the velocity check).
 
 1. Ask Cairn (drops the prompt-injection threat test, which is marked "not shipped")
 2. Red-flag scanner (drops nothing in "Done means")

@@ -235,6 +235,12 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
 - Delete-everything card (T-018): `RawCells.deleteAll()` refuses an outer transaction and fails
   with a fixed "raw cells are busy" `RuntimeException` after 30 s; if the card must tell that case
   apart, add a public exception to `extract`'s root package with an ADR note.
+- Cut list (director, 2026-12-03, after the velocity check): items 4 (Rule Watcher) and 5 (CLI
+  `timeline`) are cut. `security.md` (outbound network) and `git-and-delivery.md` (weekly
+  workflow) still describe the Rule Watcher for after v0.1.0; leave them. Bundle small cards that
+  share a module (premiums with price assumptions, profile with the free-benefits checklist).
+  Next checkpoint Mon 2026-12-07: if the engine and reconciliation are not merged, ask whether
+  the plan diff or the OPT timeline moves to v0.1.1.
 - After v0.1.0 (director, 2026-12-01): upgrade Spring Boot 4.1.3 to 4.2.x and Spring Modulith
   2.1.3 to 2.2.x together in one card (Modulith 2.2 is built against Boot 4.2), with full
   review and an ADR 0005 and `CLAUDE.md` update (Dependabot #25 and #23 closed); upgrade the
