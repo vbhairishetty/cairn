@@ -231,8 +231,10 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
 - Grammar and golden decisions (director, 2026-12-02, from T-021): (a) spelling variants are the
   same forms: comma or semicolon, "doesn't" or "does not", "+" for plus, and "N% coinsurance
   after $X copay" as `copay_plus_coinsurance`; the parser card and the design's grammar table
-  record them. (b) A prescription grammar card (T-024, to draft with the parser cards): retail
-  price, coinsurance minimum and maximum; until it lands the diabetes coverage example is a
+  record them. (b) A multi-part cell card (T-024, to draft with the parser cards; widened by the
+  director on 2026-12-03): prescriptions (retail price, coinsurance minimum and maximum), setting
+  splits (outpatient for rehabilitation visits, office for mental health) and trailing waiver
+  clauses, so the baby and fracture examples reconcile for all three golden SBCs; until it lands the diabetes coverage example is a
   documented gap for v0.1.0 and "Done means" says so. (c) Plan format v2 (T-023). Premera: a
   bare copay does not take the deductible when page 1 says copayments are exempt (2a); its
   open-ended coverage period waits for v2 (1a).

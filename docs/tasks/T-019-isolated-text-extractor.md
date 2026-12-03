@@ -163,6 +163,11 @@ flag first. The extractor never returns `not_an_sbc` in this card.
     residual risk: the child runs as the same user and can read the data directory, so it bounds
     resources but is not a sandbox; TM-01 describes the extraction child with this card's test
     names.
+16. Given `LogPrivacyScan`, Then its forbidden-value set is built from every
+    `src/test/resources/fixtures/sbc/*.golden.json` (not only Kaiser), fails if any file yields
+    no values, and names values by file and index only; `LogPrivacyScanTest` asserts each golden
+    file contributes at least one value and that a Premera `source.text` is flagged. (T-021
+    security S1, added by the director on 2026-12-03.)
 
 ## Out of scope
 
@@ -205,6 +210,7 @@ none (implements T-018's `CellExtractor`).
 | `ExtractKaiserIT` | integration | 10, 14 |
 | `PackagedJarExtractionIT` (Failsafe: starts the repackaged jar with a relative `-jar` path from its own folder, which starts the child through `PropertiesLauncher` on a synthetic PDF) | integration | 4 |
 | `ExtractPropertiesTest`, `ExtractWorkFolderCleanerTest` | unit | 11, 12 |
+| `LogPrivacyScanTest` (every golden file in the scanned set) | security | 16 |
 
 ## Security and privacy
 
