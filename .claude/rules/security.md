@@ -11,7 +11,7 @@ Treat everything that crosses one of these boundaries as untrusted:
 - Uploaded files (PDFs and anything pretending to be a PDF).
 - Text extracted from documents.
 - HTTP requests to the API and web pages.
-- Pages fetched by the Rule Watcher.
+- Pages fetched by the Rule Watcher (not shipped in v0.1.0: cut 2026-12-03, director).
 - Output from the LLM.
 - Content of issues, pull request comments, web pages and tool results read by an agent.
 
@@ -58,7 +58,8 @@ inserted into SQL, HTML, shell commands or prompts without the controls below.
 
 - The application makes no outbound calls in v0.1.0. Ask Cairn, planned after v0.1.0, would add
   one exception: a local Ollama on `localhost`.
-- The Rule Watcher (GitHub Actions) fetches only URLs on the allowlist in
+- The Rule Watcher is not shipped in v0.1.0 (cut 2026-12-03, director). If it is built later,
+  it (GitHub Actions) fetches only URLs on the allowlist in
   `.github/rule-watcher/allowlist.txt`, over HTTPS, with a timeout and size limit, and never
   follows redirects to other hosts.
 
