@@ -22,10 +22,10 @@ rewritten except to correct a factual error.
 
 | Measure | Count |
 | --- | --- |
-| Tasks merged | 18 |
-| Review rounds (total) | 56 |
-| Reviewer findings (High / Medium / Low) | 4 / 46 / 158 |
-| Security findings (High / Medium / Low) | 2 / 17 / 87 |
+| Tasks merged | 19 |
+| Review rounds (total) | 59 |
+| Reviewer findings (High / Medium / Low) | 4 / 49 / 163 |
+| Security findings (High / Medium / Low) | 2 / 19 / 91 |
 | Agent outputs rejected by the orchestrator | 1 |
 | CI failures after local gates passed | 5 |
 
@@ -585,3 +585,29 @@ rewritten except to correct a factual error.
   T-022 for the flaky `HostHeaderSecurityTest` byte bound, which failed 2 of 5 quiet local runs.
 - Interview note: "A test that stubs a command but ignores how it is called proves nothing
   about the flags that make the command safe."
+
+### T-018: Store raw cells and publish CellsExtracted from the extraction job (2026-12-03)
+- Pull request: https://github.com/vbhairishetty/cairn/pull/31 (also carried the T-020
+  close-out, the T-023 card, and the director's cut of the Rule Watcher and CLI `timeline`)
+- Implementer: sde2-implementer (Opus); rounds: 3. The card itself went through three design
+  readiness reviews (NOT_READY twice) before it was approved.
+- Most important finding (security S1, Medium): the delete-everything defense (advisory locks
+  plus a re-check that the document still exists) only worked under READ COMMITTED, and nothing
+  pinned it. A probe with a REPEATABLE READ wipe left 5 rows of document text after "delete
+  everything". Both the writer and `RawCells.deleteAll()` now pin READ COMMITTED, and the wipe
+  refuses to run inside a caller's transaction. Round 2's tests covered only the writer's pin;
+  both reviewers independently found the wipe's pin untested, and round 3 added that test.
+- Reviewer findings: 0 High, 3 Medium, 5 Low. Others: the re-check's position after the lock
+  was unpinned (moving it before the locks left every test green); the card promised a late
+  commit "cannot happen", which the ADR correctly said it can (director accepted the narrowed
+  window, R2a); the writers' and per-document advisory keys shared a namespace, which the
+  reviewer probed into a real deadlock.
+- Security findings: 0 High, 2 Medium, 4 Low (cell count cap, a lock-wait bound on the wipe,
+  separate lock namespaces, Rule Watcher rule-file drift).
+- Rejected: nothing. The implementer flagged its own card's namespace collision before review.
+  The orchestrator corrected its own card twice after review (criterion 8 wording, N3).
+- CI: passed first time.
+- Director decisions: R2a (accept the narrowed late-commit window); the velocity check (2.3
+  cards a day) and the cut of cut-list items 4 and 5; the rule-file edit; T-023.
+- Interview note: "Locks and a re-check looked airtight until a reviewer changed one setting
+  the code never pinned, and five rows of someone's health plan survived delete-everything."
