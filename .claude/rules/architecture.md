@@ -64,7 +64,8 @@ adding it.
 - Migrations are append-only. Never edit a migration that has been merged; add a new one.
 - Raw extraction data (`raw_cell`) is immutable. Fixes happen by re-running extraction.
 - The normalized plan format is described by a versioned JSON Schema in
-  `src/main/resources/schema/cairn-plan-v1.json`. Changing it requires a new version number.
+  `src/main/resources/schema/cairn-plan-v2.json` (current version, ADR 0008; v1 stays unchanged).
+  Changing it requires a new version number.
 
 ## Design principles
 
