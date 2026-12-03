@@ -268,6 +268,15 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
   $80). Test `aetnaFractureCoverageExampleMatchesPrintedFields` must settle it with the engine. Director
   (2026-12-03, R3a): keep Aetna; if the engine still mismatches, decide at the Dec 7 checkpoint
   between swapping the fixture and recording a documented cause.
+- From T-019 (reviews, Low): delete `.pdfbox.cache` at startup in `ExtractWorkFolderCleaner`,
+  because PDFBox never rebuilds a malformed cache and every later extraction that needs a system
+  font would fail (test: plant a cache line with a non-hex weight, run the cleaner, extract the
+  non-embedded TrueType PDF, expect cells); give a refusal caused by a foreign entry in the work
+  folder (for example Finder's `.DS_Store`) its own fixed message ("must hold only Cairn's work
+  files", no path); restore the exact single-cell assertion for the plain Flate image placement;
+  add the four extra placements security probed (annotation appearance, shadings, JPX in a form,
+  image inside BT/ET) to `ImageStreamNotDecodedTest`; vertical text gets a box in its own frame
+  (for the table-reading card).
 - After v0.1.0 (director, 2026-12-01): upgrade Spring Boot 4.1.3 to 4.2.x and Spring Modulith
   2.1.3 to 2.2.x together in one card (Modulith 2.2 is built against Boot 4.2), with full
   review and an ADR 0005 and `CLAUDE.md` update (Dependabot #25 and #23 closed); upgrade the
