@@ -29,9 +29,9 @@ cards (DRAFT to READY) in `/plan-day`.
 | T-018 | Store raw cells and publish `CellsExtracted` from the extraction job | sde2-implementer | DONE (PR #31) | - |
 | T-019 | Extract text lines from PDFs in an isolated child process | sde2-implementer | READY | T-018, T-020 |
 | T-020 | Aetna and Premera SBC fixtures, CI fetch, no-PDF guard | sde1-implementer | DONE (PR #30) | - |
-| T-021 | Hand-checked golden files for the Aetna and Premera SBCs | orchestrator | READY | T-020, T-023 |
+| T-021 | Hand-checked golden files for the Aetna and Premera SBCs | orchestrator | IN_REVIEW (PR #33) | T-020, T-023 |
 | T-022 | Make the foreign-host large-body test independent of socket buffers | sde1-implementer | READY | - |
-| T-023 | Plan format version 2: pharmacy limits and open-ended coverage periods | sde1-implementer | IN_REVIEW (PR #32) | - |
+| T-023 | Plan format version 2: pharmacy limits and open-ended coverage periods | sde1-implementer | DONE (PR #32) | - |
 
 ## Day 2 onward
 
@@ -231,8 +231,10 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
 - Grammar and golden decisions (director, 2026-12-02, from T-021): (a) spelling variants are the
   same forms: comma or semicolon, "doesn't" or "does not", "+" for plus, and "N% coinsurance
   after $X copay" as `copay_plus_coinsurance`; the parser card and the design's grammar table
-  record them. (b) A prescription grammar card (T-024, to draft with the parser cards): retail
-  price, coinsurance minimum and maximum; until it lands the diabetes coverage example is a
+  record them. (b) A multi-part cell card (T-024, to draft with the parser cards; widened by the
+  director on 2026-12-03): prescriptions (retail price, coinsurance minimum and maximum), setting
+  splits (outpatient for rehabilitation visits, office for mental health) and trailing waiver
+  clauses, so the baby and fracture examples reconcile for all three golden SBCs; until it lands the diabetes coverage example is a
   documented gap for v0.1.0 and "Done means" says so. (c) Plan format v2 (T-023). Premera: a
   bare copay does not take the deductible when page 1 says copayments are exempt (2a); its
   open-ended coverage period waits for v2 (1a).
@@ -245,6 +247,19 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
   share a module (premiums with price assumptions, profile with the free-benefits checklist).
   Next checkpoint Mon 2026-12-07: if the engine and reconciliation are not merged, ask whether
   the plan diff or the OPT timeline moves to v0.1.1.
+- Engine card (T-021 review R2, R4): Premera exempts copayments from the deductible, so for its
+  "$150 copay/visit + 20% coinsurance" ER rule the deductible applies to the coinsurance part
+  only (test `copayPlusCoinsuranceAppliesDeductibleToCoinsurancePartWhenPlanExemptsCopays`: unmet
+  $1,250 deductible, $357.31 claim gives copay $150.00, deductible $207.31, coinsurance $0.00);
+  and pharmacy rules use the `rx_deductible` when the plan prints one (test
+  `rxRuleUsesRxDeductibleWhenPlanPrintsOne`: $300 brand claim gives a $250 deductible). Decide in
+  the engine card whether this needs a v3 field or plan-level facts; do not guess.
+- Reconciliation card (T-021 review R3): the reviewer's hand simulation of Aetna's baby and
+  fracture examples does not match Aetna's printed Copayments and Deductibles even with every row
+  parsed (baby copays $200 vs $10 printed; fracture deductible $100 vs $0, copays at least $225 vs
+  $80). Test `aetnaFractureCoverageExampleMatchesPrintedFields` must settle it with the engine. Director
+  (2026-12-03, R3a): keep Aetna; if the engine still mismatches, decide at the Dec 7 checkpoint
+  between swapping the fixture and recording a documented cause.
 - After v0.1.0 (director, 2026-12-01): upgrade Spring Boot 4.1.3 to 4.2.x and Spring Modulith
   2.1.3 to 2.2.x together in one card (Modulith 2.2 is built against Boot 4.2), with full
   review and an ADR 0005 and `CLAUDE.md` update (Dependabot #25 and #23 closed); upgrade the

@@ -1,0 +1,1288 @@
+{
+  "schema_version": "2",
+  "header": {
+    "insurer": {
+      "value": "Aetna",
+      "source": {
+        "page": 1,
+        "text": "THE CITY OF SEATTLE - MOST CITY : Aetna Choice® POS II - Preventive Plan"
+      }
+    },
+    "plan_name": {
+      "value": "THE CITY OF SEATTLE - MOST CITY : Aetna Choice® POS II - Preventive Plan",
+      "source": {
+        "page": 1,
+        "text": "THE CITY OF SEATTLE - MOST CITY : Aetna Choice® POS II - Preventive Plan"
+      }
+    },
+    "plan_type": {
+      "value": "POS",
+      "source": {
+        "page": 1,
+        "text": "Coverage for: Individual + Family | Plan Type: POS"
+      }
+    },
+    "coverage_period": {
+      "start": "2026-01-01",
+      "end": "2026-12-31",
+      "open_ended": false,
+      "source": {
+        "page": 1,
+        "text": "Coverage Period: 01/01/2026-12/31/2026"
+      }
+    }
+  },
+  "limits": [
+    {
+      "kind": "deductible",
+      "tier": "individual",
+      "network": "in_network",
+      "amount": "100.00",
+      "unlimited": false,
+      "source": {
+        "page": 1,
+        "text": "In-Network: Individual $100 / Family $300. Out- of-Network: Individual $450 / Family $1,350."
+      }
+    },
+    {
+      "kind": "deductible",
+      "tier": "family",
+      "network": "in_network",
+      "amount": "300.00",
+      "unlimited": false,
+      "source": {
+        "page": 1,
+        "text": "In-Network: Individual $100 / Family $300. Out- of-Network: Individual $450 / Family $1,350."
+      }
+    },
+    {
+      "kind": "deductible",
+      "tier": "individual",
+      "network": "out_of_network",
+      "amount": "450.00",
+      "unlimited": false,
+      "source": {
+        "page": 1,
+        "text": "In-Network: Individual $100 / Family $300. Out- of-Network: Individual $450 / Family $1,350."
+      }
+    },
+    {
+      "kind": "deductible",
+      "tier": "family",
+      "network": "out_of_network",
+      "amount": "1350.00",
+      "unlimited": false,
+      "source": {
+        "page": 1,
+        "text": "In-Network: Individual $100 / Family $300. Out- of-Network: Individual $450 / Family $1,350."
+      }
+    },
+    {
+      "kind": "oop_max",
+      "tier": "individual",
+      "network": "in_network",
+      "amount": "2000.00",
+      "unlimited": false,
+      "source": {
+        "page": 1,
+        "text": "In-Network: Individual $2,000 / Family $4,000. Out-of-Network: Individual $3,000 / Family $6,000. Prescription drugs: Individual $1,200 / Family $3,600."
+      }
+    },
+    {
+      "kind": "oop_max",
+      "tier": "family",
+      "network": "in_network",
+      "amount": "4000.00",
+      "unlimited": false,
+      "source": {
+        "page": 1,
+        "text": "In-Network: Individual $2,000 / Family $4,000. Out-of-Network: Individual $3,000 / Family $6,000. Prescription drugs: Individual $1,200 / Family $3,600."
+      }
+    },
+    {
+      "kind": "oop_max",
+      "tier": "individual",
+      "network": "out_of_network",
+      "amount": "3000.00",
+      "unlimited": false,
+      "source": {
+        "page": 1,
+        "text": "In-Network: Individual $2,000 / Family $4,000. Out-of-Network: Individual $3,000 / Family $6,000. Prescription drugs: Individual $1,200 / Family $3,600."
+      }
+    },
+    {
+      "kind": "oop_max",
+      "tier": "family",
+      "network": "out_of_network",
+      "amount": "6000.00",
+      "unlimited": false,
+      "source": {
+        "page": 1,
+        "text": "In-Network: Individual $2,000 / Family $4,000. Out-of-Network: Individual $3,000 / Family $6,000. Prescription drugs: Individual $1,200 / Family $3,600."
+      }
+    },
+    {
+      "kind": "rx_oop_max",
+      "tier": "individual",
+      "network": "in_network",
+      "amount": "1200.00",
+      "unlimited": false,
+      "source": {
+        "page": 1,
+        "text": "In-Network: Individual $2,000 / Family $4,000. Out-of-Network: Individual $3,000 / Family $6,000. Prescription drugs: Individual $1,200 / Family $3,600."
+      }
+    },
+    {
+      "kind": "rx_oop_max",
+      "tier": "family",
+      "network": "in_network",
+      "amount": "3600.00",
+      "unlimited": false,
+      "source": {
+        "page": 1,
+        "text": "In-Network: Individual $2,000 / Family $4,000. Out-of-Network: Individual $3,000 / Family $6,000. Prescription drugs: Individual $1,200 / Family $3,600."
+      }
+    }
+  ],
+  "cost_rules": [
+    {
+      "service": "primary_care",
+      "network": "in_network",
+      "type": "copay",
+      "copay": "15.00",
+      "coinsurance_rate": null,
+      "deductible_applies": false,
+      "limits_note": null,
+      "source": {
+        "page": 2,
+        "text": "$15 copay/visit, deductible doesn't apply"
+      }
+    },
+    {
+      "service": "primary_care",
+      "network": "out_of_network",
+      "type": "coinsurance",
+      "copay": null,
+      "coinsurance_rate": "0.4000",
+      "deductible_applies": true,
+      "limits_note": null,
+      "source": {
+        "page": 2,
+        "text": "40% coinsurance"
+      }
+    },
+    {
+      "service": "specialist",
+      "network": "in_network",
+      "type": "copay",
+      "copay": "15.00",
+      "coinsurance_rate": null,
+      "deductible_applies": false,
+      "limits_note": null,
+      "source": {
+        "page": 2,
+        "text": "$15 copay/visit, deductible doesn't apply"
+      }
+    },
+    {
+      "service": "specialist",
+      "network": "out_of_network",
+      "type": "coinsurance",
+      "copay": null,
+      "coinsurance_rate": "0.4000",
+      "deductible_applies": true,
+      "limits_note": null,
+      "source": {
+        "page": 2,
+        "text": "40% coinsurance"
+      }
+    },
+    {
+      "service": "preventive",
+      "network": "in_network",
+      "type": "free",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": false,
+      "limits_note": {
+        "text": "You may have to pay for services that aren't preventive. Ask your provider if the services needed are preventive. Then check what your plan will pay for.",
+        "source": {
+          "page": 2,
+          "text": "You may have to pay for services that aren't preventive. Ask your provider if the services needed are preventive. Then check what your plan will pay for."
+        }
+      },
+      "source": {
+        "page": 2,
+        "text": "No charge"
+      }
+    },
+    {
+      "service": "preventive",
+      "network": "out_of_network",
+      "type": "coinsurance",
+      "copay": null,
+      "coinsurance_rate": "0.4000",
+      "deductible_applies": true,
+      "limits_note": {
+        "text": "You may have to pay for services that aren't preventive. Ask your provider if the services needed are preventive. Then check what your plan will pay for.",
+        "source": {
+          "page": 2,
+          "text": "You may have to pay for services that aren't preventive. Ask your provider if the services needed are preventive. Then check what your plan will pay for."
+        }
+      },
+      "source": {
+        "page": 2,
+        "text": "40% coinsurance"
+      }
+    },
+    {
+      "service": "diagnostic_test",
+      "network": "in_network",
+      "type": "coinsurance",
+      "copay": null,
+      "coinsurance_rate": "0.1000",
+      "deductible_applies": true,
+      "limits_note": null,
+      "source": {
+        "page": 2,
+        "text": "10% coinsurance"
+      }
+    },
+    {
+      "service": "diagnostic_test",
+      "network": "out_of_network",
+      "type": "coinsurance",
+      "copay": null,
+      "coinsurance_rate": "0.4000",
+      "deductible_applies": true,
+      "limits_note": null,
+      "source": {
+        "page": 2,
+        "text": "40% coinsurance"
+      }
+    },
+    {
+      "service": "imaging",
+      "network": "in_network",
+      "type": "coinsurance",
+      "copay": null,
+      "coinsurance_rate": "0.1000",
+      "deductible_applies": true,
+      "limits_note": null,
+      "source": {
+        "page": 2,
+        "text": "10% coinsurance"
+      }
+    },
+    {
+      "service": "imaging",
+      "network": "out_of_network",
+      "type": "coinsurance",
+      "copay": null,
+      "coinsurance_rate": "0.4000",
+      "deductible_applies": true,
+      "limits_note": null,
+      "source": {
+        "page": 2,
+        "text": "40% coinsurance"
+      }
+    },
+    {
+      "service": "generic_rx",
+      "network": "in_network",
+      "type": "unparsed",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Covers 31 day supply (retail), 32-90 day supply (mail order). Includes contraceptive drugs & devices obtainable from a pharmacy, oral & injectable fertility drugs. No charge for preferred generic FDA-approved women's contraceptives in-network. Maintenance drugs- after two retail fills, you are required to fill a 90-day supply at a participating mail service pharmacy or at selected participating retail providers.",
+        "source": {
+          "page": 2,
+          "text": "Covers 31 day supply (retail), 32-90 day supply (mail order). Includes contraceptive drugs & devices obtainable from a pharmacy, oral & injectable fertility drugs. No charge for preferred generic FDA-approved women's contraceptives in-network. Maintenance drugs- after two retail fills, you are required to fill a 90-day supply at a participating mail service pharmacy or at selected participating retail providers."
+        }
+      },
+      "source": {
+        "page": 2,
+        "text": "30% coinsurance with minimum & maximum/prescripti on, deductible doesn't apply: $10 minimum & $100 maximum (retail), $20 minimum & $200 maximum (mail order)"
+      }
+    },
+    {
+      "service": "generic_rx",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Covers 31 day supply (retail), 32-90 day supply (mail order). Includes contraceptive drugs & devices obtainable from a pharmacy, oral & injectable fertility drugs. No charge for preferred generic FDA-approved women's contraceptives in-network. Maintenance drugs- after two retail fills, you are required to fill a 90-day supply at a participating mail service pharmacy or at selected participating retail providers.",
+        "source": {
+          "page": 2,
+          "text": "Covers 31 day supply (retail), 32-90 day supply (mail order). Includes contraceptive drugs & devices obtainable from a pharmacy, oral & injectable fertility drugs. No charge for preferred generic FDA-approved women's contraceptives in-network. Maintenance drugs- after two retail fills, you are required to fill a 90-day supply at a participating mail service pharmacy or at selected participating retail providers."
+        }
+      },
+      "source": {
+        "page": 2,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "preferred_brand_rx",
+      "network": "in_network",
+      "type": "unparsed",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": null,
+      "source": {
+        "page": 3,
+        "text": "40% coinsurance with minimum & maximum/prescripti on, deductible doesn't apply: $10 minimum & $100 maximum (retail), $20 minimum & $200 maximum (mail order)"
+      }
+    },
+    {
+      "service": "preferred_brand_rx",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": null,
+      "source": {
+        "page": 3,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "non_preferred_brand_rx",
+      "network": "in_network",
+      "type": "unparsed",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": null,
+      "source": {
+        "page": 3,
+        "text": "40% coinsurance with minimum & maximum/prescripti on, deductible doesn't apply: $10 minimum & $100 maximum (retail), $20 minimum & $200 maximum (mail order)"
+      }
+    },
+    {
+      "service": "non_preferred_brand_rx",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": null,
+      "source": {
+        "page": 3,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "specialty_rx",
+      "network": "in_network",
+      "type": "unparsed",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Precertification required for coverage.",
+        "source": {
+          "page": 3,
+          "text": "Precertification required for coverage."
+        }
+      },
+      "source": {
+        "page": 3,
+        "text": "Applicable cost as noted above for generic or brand drugs"
+      }
+    },
+    {
+      "service": "specialty_rx",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Precertification required for coverage.",
+        "source": {
+          "page": 3,
+          "text": "Precertification required for coverage."
+        }
+      },
+      "source": {
+        "page": 3,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "outpatient_facility",
+      "network": "in_network",
+      "type": "coinsurance",
+      "copay": null,
+      "coinsurance_rate": "0.1000",
+      "deductible_applies": true,
+      "limits_note": null,
+      "source": {
+        "page": 3,
+        "text": "10% coinsurance"
+      }
+    },
+    {
+      "service": "outpatient_facility",
+      "network": "out_of_network",
+      "type": "coinsurance",
+      "copay": null,
+      "coinsurance_rate": "0.4000",
+      "deductible_applies": true,
+      "limits_note": null,
+      "source": {
+        "page": 3,
+        "text": "40% coinsurance"
+      }
+    },
+    {
+      "service": "outpatient_physician",
+      "network": "in_network",
+      "type": "coinsurance",
+      "copay": null,
+      "coinsurance_rate": "0.1000",
+      "deductible_applies": true,
+      "limits_note": null,
+      "source": {
+        "page": 3,
+        "text": "10% coinsurance"
+      }
+    },
+    {
+      "service": "outpatient_physician",
+      "network": "out_of_network",
+      "type": "coinsurance",
+      "copay": null,
+      "coinsurance_rate": "0.4000",
+      "deductible_applies": true,
+      "limits_note": null,
+      "source": {
+        "page": 3,
+        "text": "40% coinsurance"
+      }
+    },
+    {
+      "service": "er_facility",
+      "network": "in_network",
+      "type": "copay_plus_coinsurance",
+      "copay": "150.00",
+      "coinsurance_rate": "0.1000",
+      "deductible_applies": false,
+      "limits_note": {
+        "text": "Out-of-network emergency use paid the same as in-network. 40% coinsurance after $150 copay/visit, deductible doesn't apply for non- emergency use.",
+        "source": {
+          "page": 3,
+          "text": "Out-of-network emergency use paid the same as in-network. 40% coinsurance after $150 copay/visit, deductible doesn't apply for non- emergency use."
+        }
+      },
+      "source": {
+        "page": 3,
+        "text": "10% coinsurance after $150 copay/visit, deductible doesn't apply"
+      }
+    },
+    {
+      "service": "er_facility",
+      "network": "out_of_network",
+      "type": "copay_plus_coinsurance",
+      "copay": "150.00",
+      "coinsurance_rate": "0.1000",
+      "deductible_applies": false,
+      "limits_note": {
+        "text": "Out-of-network emergency use paid the same as in-network. 40% coinsurance after $150 copay/visit, deductible doesn't apply for non- emergency use.",
+        "source": {
+          "page": 3,
+          "text": "Out-of-network emergency use paid the same as in-network. 40% coinsurance after $150 copay/visit, deductible doesn't apply for non- emergency use."
+        }
+      },
+      "source": {
+        "page": 3,
+        "text": "10% coinsurance after $150 copay/visit, deductible doesn't apply"
+      }
+    },
+    {
+      "service": "emergency_transport",
+      "network": "in_network",
+      "type": "coinsurance",
+      "copay": null,
+      "coinsurance_rate": "0.1000",
+      "deductible_applies": false,
+      "limits_note": {
+        "text": "Out-of-network emergency use paid the same as in-network. Non-emergency transport: not covered, except if pre-authorized.",
+        "source": {
+          "page": 4,
+          "text": "Out-of-network emergency use paid the same as in-network. Non-emergency transport: not covered, except if pre-authorized."
+        }
+      },
+      "source": {
+        "page": 4,
+        "text": "10% coinsurance, deductible doesn't apply"
+      }
+    },
+    {
+      "service": "emergency_transport",
+      "network": "out_of_network",
+      "type": "coinsurance",
+      "copay": null,
+      "coinsurance_rate": "0.1000",
+      "deductible_applies": false,
+      "limits_note": {
+        "text": "Out-of-network emergency use paid the same as in-network. Non-emergency transport: not covered, except if pre-authorized.",
+        "source": {
+          "page": 4,
+          "text": "Out-of-network emergency use paid the same as in-network. Non-emergency transport: not covered, except if pre-authorized."
+        }
+      },
+      "source": {
+        "page": 4,
+        "text": "10% coinsurance, deductible doesn't apply"
+      }
+    },
+    {
+      "service": "urgent_care",
+      "network": "in_network",
+      "type": "copay",
+      "copay": "15.00",
+      "coinsurance_rate": null,
+      "deductible_applies": false,
+      "limits_note": null,
+      "source": {
+        "page": 4,
+        "text": "$15 copay/visit, deductible doesn't apply"
+      }
+    },
+    {
+      "service": "urgent_care",
+      "network": "out_of_network",
+      "type": "coinsurance",
+      "copay": null,
+      "coinsurance_rate": "0.4000",
+      "deductible_applies": true,
+      "limits_note": null,
+      "source": {
+        "page": 4,
+        "text": "40% coinsurance"
+      }
+    },
+    {
+      "service": "hospital_facility",
+      "network": "in_network",
+      "type": "copay_plus_coinsurance",
+      "copay": "200.00",
+      "coinsurance_rate": "0.1000",
+      "deductible_applies": false,
+      "limits_note": {
+        "text": "120 days/calendar year. Pre-authorization required for out-of-network care.",
+        "source": {
+          "page": 4,
+          "text": "120 days/calendar year. Pre-authorization required for out-of-network care."
+        }
+      },
+      "source": {
+        "page": 4,
+        "text": "10% coinsurance after $200 copay/stay, deductible doesn't apply"
+      }
+    },
+    {
+      "service": "hospital_facility",
+      "network": "out_of_network",
+      "type": "copay_plus_coinsurance",
+      "copay": "200.00",
+      "coinsurance_rate": "0.4000",
+      "deductible_applies": false,
+      "limits_note": {
+        "text": "120 days/calendar year. Pre-authorization required for out-of-network care.",
+        "source": {
+          "page": 4,
+          "text": "120 days/calendar year. Pre-authorization required for out-of-network care."
+        }
+      },
+      "source": {
+        "page": 4,
+        "text": "40% coinsurance after $200 copay/stay, deductible doesn't apply"
+      }
+    },
+    {
+      "service": "hospital_physician",
+      "network": "in_network",
+      "type": "coinsurance",
+      "copay": null,
+      "coinsurance_rate": "0.1000",
+      "deductible_applies": true,
+      "limits_note": null,
+      "source": {
+        "page": 4,
+        "text": "10% coinsurance"
+      }
+    },
+    {
+      "service": "hospital_physician",
+      "network": "out_of_network",
+      "type": "coinsurance",
+      "copay": null,
+      "coinsurance_rate": "0.4000",
+      "deductible_applies": true,
+      "limits_note": null,
+      "source": {
+        "page": 4,
+        "text": "40% coinsurance"
+      }
+    },
+    {
+      "service": "mental_health_outpatient",
+      "network": "in_network",
+      "type": "unparsed",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": null,
+      "source": {
+        "page": 4,
+        "text": "Office: $15 copay/visit, deductible doesn't apply: other outpatient services: no charge"
+      }
+    },
+    {
+      "service": "mental_health_outpatient",
+      "network": "out_of_network",
+      "type": "unparsed",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": null,
+      "source": {
+        "page": 4,
+        "text": "Office: $15 copay/visit, deductible doesn't apply: other outpatient services: no charge"
+      }
+    },
+    {
+      "service": "mental_health_inpatient",
+      "network": "in_network",
+      "type": "copay_plus_coinsurance",
+      "copay": "200.00",
+      "coinsurance_rate": "0.1000",
+      "deductible_applies": false,
+      "limits_note": {
+        "text": "Pre-authorization required for out-of-network care.",
+        "source": {
+          "page": 4,
+          "text": "Pre-authorization required for out-of-network care."
+        }
+      },
+      "source": {
+        "page": 4,
+        "text": "10% coinsurance after $200 copay/ stay, deductible doesn't apply"
+      }
+    },
+    {
+      "service": "mental_health_inpatient",
+      "network": "out_of_network",
+      "type": "copay_plus_coinsurance",
+      "copay": "200.00",
+      "coinsurance_rate": "0.4000",
+      "deductible_applies": false,
+      "limits_note": {
+        "text": "Pre-authorization required for out-of-network care.",
+        "source": {
+          "page": 4,
+          "text": "Pre-authorization required for out-of-network care."
+        }
+      },
+      "source": {
+        "page": 4,
+        "text": "40% coinsurance after $200 copay/ stay, deductible doesn't apply"
+      }
+    },
+    {
+      "service": "prenatal_postnatal_office",
+      "network": "in_network",
+      "type": "free",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": false,
+      "limits_note": {
+        "text": "Cost sharing does not apply for preventive services. Maternity care may include tests and services described elsewhere in the SBC (i.e., ultrasound). Pre-authorization for out-of-network care may apply.",
+        "source": {
+          "page": 4,
+          "text": "Cost sharing does not apply for preventive services. Maternity care may include tests and services described elsewhere in the SBC (i.e., ultrasound). Pre-authorization for out-of-network care may apply."
+        }
+      },
+      "source": {
+        "page": 4,
+        "text": "No charge"
+      }
+    },
+    {
+      "service": "prenatal_postnatal_office",
+      "network": "out_of_network",
+      "type": "coinsurance",
+      "copay": null,
+      "coinsurance_rate": "0.4000",
+      "deductible_applies": true,
+      "limits_note": {
+        "text": "Cost sharing does not apply for preventive services. Maternity care may include tests and services described elsewhere in the SBC (i.e., ultrasound). Pre-authorization for out-of-network care may apply.",
+        "source": {
+          "page": 4,
+          "text": "Cost sharing does not apply for preventive services. Maternity care may include tests and services described elsewhere in the SBC (i.e., ultrasound). Pre-authorization for out-of-network care may apply."
+        }
+      },
+      "source": {
+        "page": 4,
+        "text": "40% coinsurance"
+      }
+    },
+    {
+      "service": "childbirth_professional",
+      "network": "in_network",
+      "type": "coinsurance",
+      "copay": null,
+      "coinsurance_rate": "0.1000",
+      "deductible_applies": true,
+      "limits_note": {
+        "text": "Cost sharing does not apply for preventive services. Maternity care may include tests and services described elsewhere in the SBC (i.e., ultrasound). Pre-authorization for out-of-network care may apply.",
+        "source": {
+          "page": 4,
+          "text": "Cost sharing does not apply for preventive services. Maternity care may include tests and services described elsewhere in the SBC (i.e., ultrasound). Pre-authorization for out-of-network care may apply."
+        }
+      },
+      "source": {
+        "page": 4,
+        "text": "10% coinsurance"
+      }
+    },
+    {
+      "service": "childbirth_professional",
+      "network": "out_of_network",
+      "type": "coinsurance",
+      "copay": null,
+      "coinsurance_rate": "0.4000",
+      "deductible_applies": true,
+      "limits_note": {
+        "text": "Cost sharing does not apply for preventive services. Maternity care may include tests and services described elsewhere in the SBC (i.e., ultrasound). Pre-authorization for out-of-network care may apply.",
+        "source": {
+          "page": 4,
+          "text": "Cost sharing does not apply for preventive services. Maternity care may include tests and services described elsewhere in the SBC (i.e., ultrasound). Pre-authorization for out-of-network care may apply."
+        }
+      },
+      "source": {
+        "page": 4,
+        "text": "40% coinsurance"
+      }
+    },
+    {
+      "service": "childbirth_facility",
+      "network": "in_network",
+      "type": "unparsed",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Cost sharing does not apply for preventive services. Maternity care may include tests and services described elsewhere in the SBC (i.e., ultrasound). Pre-authorization for out-of-network care may apply.",
+        "source": {
+          "page": 4,
+          "text": "Cost sharing does not apply for preventive services. Maternity care may include tests and services described elsewhere in the SBC (i.e., ultrasound). Pre-authorization for out-of-network care may apply."
+        }
+      },
+      "source": {
+        "page": 4,
+        "text": "10% coinsurance after $200 copay/ stay, deductible doesn't apply; copay waived for newborn hospital expenses"
+      }
+    },
+    {
+      "service": "childbirth_facility",
+      "network": "out_of_network",
+      "type": "unparsed",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Cost sharing does not apply for preventive services. Maternity care may include tests and services described elsewhere in the SBC (i.e., ultrasound). Pre-authorization for out-of-network care may apply.",
+        "source": {
+          "page": 4,
+          "text": "Cost sharing does not apply for preventive services. Maternity care may include tests and services described elsewhere in the SBC (i.e., ultrasound). Pre-authorization for out-of-network care may apply."
+        }
+      },
+      "source": {
+        "page": 4,
+        "text": "40% coinsurance after $200 copay/ stay, deductible doesn't apply; copay waived for newborn hospital expenses"
+      }
+    },
+    {
+      "service": "home_health",
+      "network": "in_network",
+      "type": "coinsurance",
+      "copay": null,
+      "coinsurance_rate": "0.1000",
+      "deductible_applies": true,
+      "limits_note": {
+        "text": "130 visits/calendar year. Pre-authorization required for out-of-network care.",
+        "source": {
+          "page": 4,
+          "text": "130 visits/calendar year. Pre-authorization required for out-of-network care."
+        }
+      },
+      "source": {
+        "page": 4,
+        "text": "10% coinsurance"
+      }
+    },
+    {
+      "service": "home_health",
+      "network": "out_of_network",
+      "type": "coinsurance",
+      "copay": null,
+      "coinsurance_rate": "0.4000",
+      "deductible_applies": true,
+      "limits_note": {
+        "text": "130 visits/calendar year. Pre-authorization required for out-of-network care.",
+        "source": {
+          "page": 4,
+          "text": "130 visits/calendar year. Pre-authorization required for out-of-network care."
+        }
+      },
+      "source": {
+        "page": 4,
+        "text": "40% coinsurance"
+      }
+    },
+    {
+      "service": "rehabilitation",
+      "network": "in_network",
+      "type": "copay",
+      "copay": "15.00",
+      "coinsurance_rate": null,
+      "deductible_applies": false,
+      "limits_note": {
+        "text": "Includes Physical, Occupational & Massage Therapy combined, including outpatient hospital services.",
+        "source": {
+          "page": 5,
+          "text": "Includes Physical, Occupational & Massage Therapy combined, including outpatient hospital services."
+        }
+      },
+      "source": {
+        "page": 5,
+        "text": "$15 copay/visit, deductible doesn't apply"
+      }
+    },
+    {
+      "service": "rehabilitation",
+      "network": "out_of_network",
+      "type": "coinsurance",
+      "copay": null,
+      "coinsurance_rate": "0.4000",
+      "deductible_applies": true,
+      "limits_note": {
+        "text": "Includes Physical, Occupational & Massage Therapy combined, including outpatient hospital services.",
+        "source": {
+          "page": 5,
+          "text": "Includes Physical, Occupational & Massage Therapy combined, including outpatient hospital services."
+        }
+      },
+      "source": {
+        "page": 5,
+        "text": "40% coinsurance"
+      }
+    },
+    {
+      "service": "habilitation",
+      "network": "in_network",
+      "type": "free",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": false,
+      "limits_note": null,
+      "source": {
+        "page": 5,
+        "text": "No charge"
+      }
+    },
+    {
+      "service": "habilitation",
+      "network": "out_of_network",
+      "type": "free",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": false,
+      "limits_note": null,
+      "source": {
+        "page": 5,
+        "text": "No charge"
+      }
+    },
+    {
+      "service": "skilled_nursing",
+      "network": "in_network",
+      "type": "copay_plus_coinsurance",
+      "copay": "200.00",
+      "coinsurance_rate": "0.1000",
+      "deductible_applies": false,
+      "limits_note": {
+        "text": "120 days/calendar year. Pre-authorization required for out-of-network care.",
+        "source": {
+          "page": 5,
+          "text": "120 days/calendar year. Pre-authorization required for out-of-network care."
+        }
+      },
+      "source": {
+        "page": 5,
+        "text": "10% coinsurance after $200 copay/stay, deductible doesn't apply"
+      }
+    },
+    {
+      "service": "skilled_nursing",
+      "network": "out_of_network",
+      "type": "copay_plus_coinsurance",
+      "copay": "200.00",
+      "coinsurance_rate": "0.4000",
+      "deductible_applies": false,
+      "limits_note": {
+        "text": "120 days/calendar year. Pre-authorization required for out-of-network care.",
+        "source": {
+          "page": 5,
+          "text": "120 days/calendar year. Pre-authorization required for out-of-network care."
+        }
+      },
+      "source": {
+        "page": 5,
+        "text": "40% coinsurance after $200 copay/stay, deductible doesn't apply"
+      }
+    },
+    {
+      "service": "durable_medical_equipment",
+      "network": "in_network",
+      "type": "coinsurance",
+      "copay": null,
+      "coinsurance_rate": "0.1000",
+      "deductible_applies": true,
+      "limits_note": {
+        "text": "Limited to 1 durable medical equipment for same/similar purpose. Excludes repairs for misuse/abuse.",
+        "source": {
+          "page": 5,
+          "text": "Limited to 1 durable medical equipment for same/similar purpose. Excludes repairs for misuse/abuse."
+        }
+      },
+      "source": {
+        "page": 5,
+        "text": "10% coinsurance"
+      }
+    },
+    {
+      "service": "durable_medical_equipment",
+      "network": "out_of_network",
+      "type": "coinsurance",
+      "copay": null,
+      "coinsurance_rate": "0.4000",
+      "deductible_applies": true,
+      "limits_note": {
+        "text": "Limited to 1 durable medical equipment for same/similar purpose. Excludes repairs for misuse/abuse.",
+        "source": {
+          "page": 5,
+          "text": "Limited to 1 durable medical equipment for same/similar purpose. Excludes repairs for misuse/abuse."
+        }
+      },
+      "source": {
+        "page": 5,
+        "text": "40% coinsurance"
+      }
+    },
+    {
+      "service": "hospice",
+      "network": "in_network",
+      "type": "coinsurance",
+      "copay": null,
+      "coinsurance_rate": "0.1000",
+      "deductible_applies": true,
+      "limits_note": {
+        "text": "Pre-authorization required for out-of-network care.",
+        "source": {
+          "page": 5,
+          "text": "Pre-authorization required for out-of-network care."
+        }
+      },
+      "source": {
+        "page": 5,
+        "text": "10% coinsurance"
+      }
+    },
+    {
+      "service": "hospice",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Pre-authorization required for out-of-network care.",
+        "source": {
+          "page": 5,
+          "text": "Pre-authorization required for out-of-network care."
+        }
+      },
+      "source": {
+        "page": 5,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "child_eye_exam",
+      "network": "in_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Not covered.",
+        "source": {
+          "page": 5,
+          "text": "Not covered."
+        }
+      },
+      "source": {
+        "page": 5,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "child_eye_exam",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Not covered.",
+        "source": {
+          "page": 5,
+          "text": "Not covered."
+        }
+      },
+      "source": {
+        "page": 5,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "child_glasses",
+      "network": "in_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Not covered.",
+        "source": {
+          "page": 5,
+          "text": "Not covered."
+        }
+      },
+      "source": {
+        "page": 5,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "child_glasses",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Not covered.",
+        "source": {
+          "page": 5,
+          "text": "Not covered."
+        }
+      },
+      "source": {
+        "page": 5,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "child_dental_checkup",
+      "network": "in_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Not covered.",
+        "source": {
+          "page": 5,
+          "text": "Not covered."
+        }
+      },
+      "source": {
+        "page": 5,
+        "text": "Not covered"
+      }
+    },
+    {
+      "service": "child_dental_checkup",
+      "network": "out_of_network",
+      "type": "not_covered",
+      "copay": null,
+      "coinsurance_rate": null,
+      "deductible_applies": null,
+      "limits_note": {
+        "text": "Not covered.",
+        "source": {
+          "page": 5,
+          "text": "Not covered."
+        }
+      },
+      "source": {
+        "page": 5,
+        "text": "Not covered"
+      }
+    }
+  ],
+  "not_printed": [
+    {
+      "service": "er_physician",
+      "reason": "The SBC prints a single \"Emergency room care\" row, mapped to er_facility (director, 2026-11-30)."
+    }
+  ],
+  "coverage_examples": [
+    {
+      "scenario": "having_baby",
+      "printed_total_example_cost": {
+        "value": "12700.00",
+        "source": {
+          "page": 7,
+          "text": "$12,700"
+        }
+      },
+      "printed_deductible": {
+        "value": "100.00",
+        "source": {
+          "page": 7,
+          "text": "$100"
+        }
+      },
+      "printed_copays": {
+        "value": "10.00",
+        "source": {
+          "page": 7,
+          "text": "$10"
+        }
+      },
+      "printed_coinsurance": {
+        "value": "1100.00",
+        "source": {
+          "page": 7,
+          "text": "$1,100"
+        }
+      },
+      "printed_not_covered": {
+        "value": "60.00",
+        "source": {
+          "page": 7,
+          "text": "$60"
+        }
+      },
+      "printed_total": {
+        "value": "1270.00",
+        "source": {
+          "page": 7,
+          "text": "$1,270"
+        }
+      }
+    },
+    {
+      "scenario": "managing_diabetes",
+      "printed_total_example_cost": {
+        "value": "5600.00",
+        "source": {
+          "page": 7,
+          "text": "$5,600"
+        }
+      },
+      "printed_deductible": {
+        "value": "100.00",
+        "source": {
+          "page": 7,
+          "text": "$100"
+        }
+      },
+      "printed_copays": {
+        "value": "700.00",
+        "source": {
+          "page": 7,
+          "text": "$700"
+        }
+      },
+      "printed_coinsurance": {
+        "value": "0.00",
+        "source": {
+          "page": 7,
+          "text": "$0"
+        }
+      },
+      "printed_not_covered": {
+        "value": "20.00",
+        "source": {
+          "page": 7,
+          "text": "$20"
+        }
+      },
+      "printed_total": {
+        "value": "820.00",
+        "source": {
+          "page": 7,
+          "text": "$820"
+        }
+      }
+    },
+    {
+      "scenario": "simple_fracture",
+      "printed_total_example_cost": {
+        "value": "2800.00",
+        "source": {
+          "page": 7,
+          "text": "$2,800"
+        }
+      },
+      "printed_deductible": {
+        "value": "0.00",
+        "source": {
+          "page": 7,
+          "text": "$0"
+        }
+      },
+      "printed_copays": {
+        "value": "80.00",
+        "source": {
+          "page": 7,
+          "text": "$80"
+        }
+      },
+      "printed_coinsurance": {
+        "value": "200.00",
+        "source": {
+          "page": 7,
+          "text": "$200"
+        }
+      },
+      "printed_not_covered": {
+        "value": "0.00",
+        "source": {
+          "page": 7,
+          "text": "$0"
+        }
+      },
+      "printed_total": {
+        "value": "280.00",
+        "source": {
+          "page": 7,
+          "text": "$280"
+        }
+      }
+    }
+  ]
+}

@@ -22,10 +22,10 @@ rewritten except to correct a factual error.
 
 | Measure | Count |
 | --- | --- |
-| Tasks merged | 19 |
-| Review rounds (total) | 59 |
-| Reviewer findings (High / Medium / Low) | 4 / 49 / 163 |
-| Security findings (High / Medium / Low) | 2 / 19 / 91 |
+| Tasks merged | 20 |
+| Review rounds (total) | 61 |
+| Reviewer findings (High / Medium / Low) | 4 / 50 / 166 |
+| Security findings (High / Medium / Low) | 2 / 19 / 93 |
 | Agent outputs rejected by the orchestrator | 1 |
 | CI failures after local gates passed | 5 |
 
@@ -611,3 +611,24 @@ rewritten except to correct a factual error.
   cards a day) and the cut of cut-list items 4 and 5; the rule-file edit; T-023.
 - Interview note: "Locks and a re-check looked airtight until a reviewer changed one setting
   the code never pinned, and five rows of someone's health plan survived delete-everything."
+
+### T-023: Add plan format version 2 for pharmacy limits and open-ended coverage periods (2026-12-03)
+- Pull request: https://github.com/vbhairishetty/cairn/pull/32 (also carried the T-018 close-out
+  and the acceptance of ADRs 0007 and 0008)
+- Implementer: sde1-implementer (Sonnet); rounds: 2
+- Most important finding (review R1, Medium): the design's list of contracts other modules build
+  against, and `architecture.md`, still named v1 as the plan format, so a later card copying the
+  contract would have targeted a version that cannot hold Premera's open-ended period or Aetna's
+  prescription limit. Fixed in both (the rules edit with the director's approval), and the
+  orchestrator's own T-021 card was found to point at v1 too (R4).
+- Reviewer findings: 0 High, 1 Medium, 3 Low. The reviewer re-ran 40 local `jsonschema` cases,
+  including `open_ended` missing or non-boolean.
+- Security findings: 0 High, 0 Medium, 2 Low (both for the future validator card: no remote
+  fetches, an automated golden test).
+- Rejected: nothing. The orchestrator made the R1, R3 and R4 doc fixes itself, then the reviewer
+  re-checked them.
+- CI: passed first time.
+- Director decisions: accept ADRs 0007 and 0008; keep the nullable `plan.coverage_end`; the
+  `architecture.md` edit.
+- Interview note: "Changing a schema version is easy; finding every document that still points
+  at the old one is the real work."
