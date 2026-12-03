@@ -56,7 +56,7 @@ Version 1 serves every employee with an employer plan, and adds a dedicated path
 | 3 | Free-benefits checklist and reminders as a calendar file (`.ics`) | 5 |
 | 4 | "What changed since last year?": rule-by-rule comparison of two versions of the same plan | 5 |
 | 5 | OPT coverage timeline and versioned rule notices | 6 |
-| 6 | Rule Watcher, basic: a weekly GitHub Actions job that detects changes on rule source pages and opens an issue for human review | 7 |
+| 6 | Rule Watcher, basic: a weekly GitHub Actions job that detects changes on rule source pages and opens an issue for human review (cut from v0.1.0, 2026-12-03) | 7 |
 | Stretch | Email reminders through a local test mail server (Mailpit); the address comes from configuration and is never stored in the database | 5 to 6 |
 | Stretch | "Ask Cairn": answers plan questions using only your documents, Cairn's results and the official glossary, with sources and refusals (RAG on pgvector) | 6 |
 | Stretch | Red-flag scanner for non-standard international or OPT plan brochures | 6 |
@@ -173,7 +173,7 @@ Each module keeps its data in its own Postgres schema and reaches other modules 
 | `ask` (stretch) | Answers plan questions with sources | RAG: chunking, embeddings in pgvector, retrieval, a local LLM, guardrails that block numbers not found in the sources, and refusals |
 | `web` | REST API under `/api/v1` and the Thymeleaf dashboard | Spring MVC, OpenAPI, Thymeleaf + Chart.js, Spring Security |
 | `cli` | Command line | picocli; runs the same jar without the web server and calls module APIs directly, never over HTTP |
-| Rule Watcher (outside the app) | Weekly check of rule source pages | A scheduled GitHub Actions workflow that hashes and diffs public pages and opens an issue; humans approve every rule change |
+| Rule Watcher (outside the app; cut from v0.1.0, 2026-12-03) | Weekly check of rule source pages | A scheduled GitHub Actions workflow that hashes and diffs public pages and opens an issue; humans approve every rule change |
 
 Allowed dependencies between modules are listed in `.claude/rules/architecture.md`. This design adds three (ADRs 0002 to 0004): `reminders` may use `profile`, `extract` may use `jobs`, and `engine` may use `rules` (for the coverage-example claims and the seed price assumptions).
 
@@ -199,7 +199,7 @@ Allowed dependencies between modules are listed in `.claude/rules/architecture.m
 | JUnit 5, AssertJ, Mockito, Testcontainers | The full test pyramid with a real Postgres, plus property-based tests for the engine |
 | Spotless (Google Java Style) + Error Prone | Consistent formatting and compile-time bug detection on every build |
 | CodeQL, Dependabot, secret scanning, Trivy | Free automated security checks on every pull request and image |
-| GitHub Actions + GHCR | CI on every pull request, the weekly Rule Watcher, and a Docker image on each release tag |
+| GitHub Actions + GHCR | CI on every pull request and a Docker image on each release tag (the weekly Rule Watcher was cut from v0.1.0, 2026-12-03) |
 | Docker Compose on Colima | One command to run everything, lighter than Docker Desktop on 8 GB |
 | Mailpit (stretch only) | A local test mail server for the email reminder stretch goal; started only under a compose profile |
 | Ollama: a small chat model (1B to 3B) and a small embedding model, planned for Ask Cairn after v0.1.0 (cut from v0.1.0, Nov 30) | Free, local and private; runs natively on the M1 |
@@ -437,7 +437,7 @@ The REST API is versioned under `/api/v1` and served by the `web` module. The da
 cairn extract plan-a.pdf --out plan-a.json   # parse one SBC to the Cairn plan format
 cairn compare plan-a.pdf plan-b.pdf --visits 4 --specialist 1 --rx generic
 cairn compare plan-a.pdf plan-b.pdf --usage usage.yaml
-cairn timeline --grad 2027-05-15 --school-plan-end 2027-06-30 --job-start 2027-08-01 --plan-start 2027-09-01
+cairn timeline --grad 2027-05-15 --school-plan-end 2027-06-30 --job-start 2027-08-01 --plan-start 2027-09-01   # cut from v0.1.0, 2026-12-03
 cairn delete-all
 ```
 
@@ -715,7 +715,7 @@ The biggest risk is extraction quality across insurers on Day 3; the plan protec
 | No live network or appointment data | No open, reliable source | Provider finder later; no booking |
 | Simplified details | Family embedded deductibles, visit caps, detailed drug tiers | Listed in the UI (section 6) |
 | Free benefits ignore sex | Cairn does not store it | Items that depend on sex are labeled, so the user decides which apply |
-| Legal rules need upkeep | Laws change | Rule Watcher, versioned rules, `verified_on` dates, human approval; updated rules arrive with new releases |
+| Legal rules need upkeep | Laws change | Versioned rules (the Rule Watcher was cut from v0.1.0, 2026-12-03), `verified_on` dates, human approval; updated rules arrive with new releases |
 | Data at rest is not encrypted by Cairn | v1 scope | Relies on the operating system's disk encryption; README says so |
 | Small local AI model | 8 GB of RAM limits model size | Answers grounded in sources, shown with citations, refusals when unsure |
 | Self-hosting needs Docker | Hard for non-technical users | Later: a hosted demo with sample data only, or a one-click desktop download |
