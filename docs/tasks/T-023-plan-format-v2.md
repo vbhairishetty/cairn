@@ -1,7 +1,7 @@
 ---
 id: T-023
 title: Add version 2 of the plan format for pharmacy limits and open-ended coverage periods
-status: READY
+status: IN_REVIEW
 complexity: low
 risk: medium
 agent: sde1-implementer

@@ -15,7 +15,7 @@ downloads it into the git-ignored `pdf/` folder and fails unless the SHA-256 mat
 | Size and pages | 355,745 bytes, 6 pages, PDF 1.7, text layer present (form number RQ-208709-1) |
 | Fetched | 2026-11-23 (research), re-fetched 2026-11-30; same SHA-256 both times |
 | Personal data | None. It is the blank plan summary an employer publishes for all employees: no member name, ID, address or claims |
-| Golden file | `kaiser-seattle-most-standard-2026.golden.json`, format `src/main/resources/schema/cairn-plan-v1.json` |
+| Golden file | `kaiser-seattle-most-standard-2026.golden.json`, format `src/main/resources/schema/cairn-plan-v2.json` (moved from v1 in T-023) |
 
 ### How the golden file was made
 
@@ -61,6 +61,42 @@ file records it as a copay.
 | Every value against the page images (30 service rows x 2 networks, 4 limits, 3 coverage examples, header) | Orchestrator | 2026-11-30 | All values match. All 130 `source.text` values are found in the PDFBox text (the two page-spanning cells checked half by half). The file validates against `cairn-plan-v1.json` (Draft 2020-12, checked locally with `jsonschema` 4.23.0; eight deliberately broken copies are rejected) |
 | Ten values re-checked against the PDF (p1 plan type and out-of-pocket, p2 preventive, generic_rx, out-of-network ER and the ER note to p3, p3 out-of-network ambulance and the habilitation note to p4, p4 DME, p6 fracture and baby totals) | Independent reviewer | 2026-11-30 | All ten match; all 30 rows present for both networks |
 | Five values spot-checked against the PDF (p1 out-of-pocket limit, p2 emergency room care both networks, p3 hospital facility fee, p4 durable medical equipment, p6 Peg's copayments, limits and total) | Director | 2026-11-30 | All five match |
+
+### Plan format v2 validation (T-023)
+
+The golden file moved from `cairn-plan-v1.json` to `cairn-plan-v2.json`. The only changes to the
+golden file are `schema_version` `"1"` to `"2"` and `"open_ended": false` added to
+`coverage_period`. Version 1 is unchanged, and the pre-move golden file still validates under it.
+
+Checked locally on 2026-12-03 with Python 3.14.8 and `jsonschema` 4.23.0 (Draft 2020-12, with the
+format checker on), in a throwaway virtualenv and temp folder outside the repo (`$W`):
+
+```
+python3 -m venv $W/venv && $W/venv/bin/pip install 'jsonschema==4.23.0'
+$W/venv/bin/python -I $W/scripts/validate.py <schema> <files...>
+```
+
+`validate.py` runs `Draft202012Validator.check_schema` on the schema, then reports each file as
+VALID or REJECTED with the first error. `make_broken.py` writes the broken copies below from the
+golden file into `$W/broken` (not committed). T-006's eight copies were not itemized in this file,
+so the three T-006-style copies (6 to 8) are one each of a bad money pattern, an unknown field and
+a bad date.
+
+| Check | Schema | Result |
+| --- | --- | --- |
+| Kaiser golden file (v2) | v2 | VALID |
+| Kaiser golden file (v2) | v1 | REJECTED (`'1' was expected`) |
+| Kaiser golden file as it was in v1 | v1 | VALID |
+| 1 `rx_oop_max` limit with amount `"1200"` | v2 | REJECTED (not valid under any of the given schemas) |
+| 2 `end` null with `open_ended` false | v2 | REJECTED (`None is not of type 'string'`) |
+| 3 `end` set with `open_ended` true | v2 | REJECTED (`'2026-12-31' is not of type 'null'`) |
+| 4 limit kind `rx_copay` | v2 | REJECTED (not one of the four kinds) |
+| 5 `schema_version` `"1"` | v2 | REJECTED (`'2' was expected`) |
+| 6 a copay of `"15"` (not two places) | v2 | REJECTED (not valid under any of the given schemas) |
+| 7 unknown top-level field | v2 | REJECTED (additional properties not allowed) |
+| 8 `start` `2026-13-01` | v2 | REJECTED (`not a 'date'`) |
+| Control: golden plus `rx_deductible` 250.00 and `rx_oop_max` 1200.00 | v2 | VALID |
+| Control: `end` null with `open_ended` true | v2 | VALID |
 
 ## aetna-seattle-most-preventive-2026.pdf
 

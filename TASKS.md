@@ -26,12 +26,12 @@ cards (DRAFT to READY) in `/plan-day`.
 | T-015 | JSON logs with scrubbing and `LogPrivacyTest` | sde1-implementer | DONE (PR #19) | - |
 | T-016 | Replace the README and remove the Ollama exception from v0.1.0 | orchestrator | DONE (PR #20) | - |
 | T-017 | Fix the flaky `JobWorkerPauseIT` idle test | sde1-implementer | DONE (PR #29) | - |
-| T-018 | Store raw cells and publish `CellsExtracted` from the extraction job | sde2-implementer | IN_REVIEW (PR #31) | - |
+| T-018 | Store raw cells and publish `CellsExtracted` from the extraction job | sde2-implementer | DONE (PR #31) | - |
 | T-019 | Extract text lines from PDFs in an isolated child process | sde2-implementer | READY | T-018, T-020 |
 | T-020 | Aetna and Premera SBC fixtures, CI fetch, no-PDF guard | sde1-implementer | DONE (PR #30) | - |
 | T-021 | Hand-checked golden files for the Aetna and Premera SBCs | orchestrator | READY | T-020, T-023 |
 | T-022 | Make the foreign-host large-body test independent of socket buffers | sde1-implementer | READY | - |
-| T-023 | Plan format version 2: pharmacy limits and open-ended coverage periods | sde1-implementer | READY | - |
+| T-023 | Plan format version 2: pharmacy limits and open-ended coverage periods | sde1-implementer | IN_REVIEW (PR #32) | - |
 
 ## Day 2 onward
 
@@ -110,6 +110,10 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
   (R5). `deductible_applies` is null for `not_covered` and `unparsed` in the plan format, but the
   `cost_rule` column is a plain `boolean`; align them (R9). Coverage-example sources are text
   only ("$0" appears 13 times on page 6) until cell IDs exist (R7).
+- JSON Schema validator card (T-023 security S1, S2): validate every `*.golden.json` against the
+  version its `schema_version` names, with the T-023 broken copies as negative cases, in a
+  `*GoldenTest`; run it with outbound network blocked (a resource loader that fails on any
+  `http(s):` URI) and add a threat entry for a validator that fetches remote content.
 - JSON Schema validator card (T-006 reviews, Low): the validator ADR must disable remote
   retrieval and load the 2020-12 meta-schema from the classpath (security S4; the `$id` is now
   `urn:cairn:schema:plan:v1`); turn on format checking; add code checks for what JSON Schema
