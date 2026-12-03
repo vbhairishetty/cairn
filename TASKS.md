@@ -29,8 +29,9 @@ cards (DRAFT to READY) in `/plan-day`.
 | T-018 | Store raw cells and publish `CellsExtracted` from the extraction job | sde2-implementer | IN_PROGRESS | - |
 | T-019 | Extract text lines from PDFs in an isolated child process | sde2-implementer | READY | T-018, T-020 |
 | T-020 | Aetna and Premera SBC fixtures, CI fetch, no-PDF guard | sde1-implementer | DONE (PR #30) | - |
-| T-021 | Hand-checked golden files for the Aetna and Premera SBCs | orchestrator | READY | T-020 |
+| T-021 | Hand-checked golden files for the Aetna and Premera SBCs | orchestrator | READY | T-020, T-023 |
 | T-022 | Make the foreign-host large-body test independent of socket buffers | sde1-implementer | READY | - |
+| T-023 | Plan format version 2: pharmacy limits and open-ended coverage periods | sde1-implementer | READY | - |
 
 ## Day 2 onward
 
@@ -223,6 +224,17 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
   `redirectFlags` (S10); the CI fixture fetch has no retry (R4, accepted for now); the guard needs
   a `.git` checkout (S3, for the Docker card); the `jqwik-ban` job's `./mvnw test` has no fetch
   step, so T-019 and T-021 tests that need PDFs must handle it (S4).
+- Grammar and golden decisions (director, 2026-12-02, from T-021): (a) spelling variants are the
+  same forms: comma or semicolon, "doesn't" or "does not", "+" for plus, and "N% coinsurance
+  after $X copay" as `copay_plus_coinsurance`; the parser card and the design's grammar table
+  record them. (b) A prescription grammar card (T-024, to draft with the parser cards): retail
+  price, coinsurance minimum and maximum; until it lands the diabetes coverage example is a
+  documented gap for v0.1.0 and "Done means" says so. (c) Plan format v2 (T-023). Premera: a
+  bare copay does not take the deductible when page 1 says copayments are exempt (2a); its
+  open-ended coverage period waits for v2 (1a).
+- Delete-everything card (T-018): `RawCells.deleteAll()` refuses an outer transaction and fails
+  with a fixed "raw cells are busy" `RuntimeException` after 30 s; if the card must tell that case
+  apart, add a public exception to `extract`'s root package with an ADR note.
 - After v0.1.0 (director, 2026-12-01): upgrade Spring Boot 4.1.3 to 4.2.x and Spring Modulith
   2.1.3 to 2.2.x together in one card (Modulith 2.2 is built against Boot 4.2), with full
   review and an ADR 0005 and `CLAUDE.md` update (Dependabot #25 and #23 closed); upgrade the
