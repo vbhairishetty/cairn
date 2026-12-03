@@ -31,7 +31,7 @@ cards (DRAFT to READY) in `/plan-day`.
 | T-020 | Aetna and Premera SBC fixtures, CI fetch, no-PDF guard | sde1-implementer | DONE (PR #30) | - |
 | T-021 | Hand-checked golden files for the Aetna and Premera SBCs | orchestrator | READY | T-020, T-023 |
 | T-022 | Make the foreign-host large-body test independent of socket buffers | sde1-implementer | READY | - |
-| T-023 | Plan format version 2: pharmacy limits and open-ended coverage periods | sde1-implementer | IN_PROGRESS | - |
+| T-023 | Plan format version 2: pharmacy limits and open-ended coverage periods | sde1-implementer | IN_REVIEW (PR #32) | - |
 
 ## Day 2 onward
 
