@@ -257,7 +257,9 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
 - Reconciliation card (T-021 review R3): the reviewer's hand simulation of Aetna's baby and
   fracture examples does not match Aetna's printed Copayments and Deductibles even with every row
   parsed (baby copays $200 vs $10 printed; fracture deductible $100 vs $0, copays at least $225 vs
-  $80). Test `aetnaFractureCoverageExampleMatchesPrintedFields` must settle it with the engine.
+  $80). Test `aetnaFractureCoverageExampleMatchesPrintedFields` must settle it with the engine. Director
+  (2026-12-03, R3a): keep Aetna; if the engine still mismatches, decide at the Dec 7 checkpoint
+  between swapping the fixture and recording a documented cause.
 - After v0.1.0 (director, 2026-12-01): upgrade Spring Boot 4.1.3 to 4.2.x and Spring Modulith
   2.1.3 to 2.2.x together in one card (Modulith 2.2 is built against Boot 4.2), with full
   review and an ADR 0005 and `CLAUDE.md` update (Dependabot #25 and #23 closed); upgrade the
