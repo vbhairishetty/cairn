@@ -22,7 +22,7 @@ insurers, so "SBCs from at least 3 different insurers extract correctly" can be 
 ## Context
 
 - `kaiser-seattle-most-standard-2026.golden.json` (T-006) is the model: format
-  `src/main/resources/schema/cairn-plan-v1.json`, conventions in `SOURCES.md` (text joining,
+  `src/main/resources/schema/cairn-plan-v1.json` (the new files use v2, `cairn-plan-v2.json`, from T-023, director 2026-12-02), conventions in `SOURCES.md` (text joining,
   page splits, bare copays, ER mapping, deductible without a tier split).
 - Golden JSON is checked by hand by the orchestrator before it is trusted (`testing.md`).
 - Premera is a PPO: it prints in-network and out-of-network columns, so this is the first
@@ -30,8 +30,10 @@ insurers, so "SBCs from at least 3 different insurers extract correctly" can be 
 
 ## Acceptance criteria
 
-1. Given each new fixture, Then `<name>.golden.json` validates against `cairn-plan-v1.json`
-   (the existing schema test is extended to all golden files).
+1. Given each new fixture, Then `<name>.golden.json` validates against `cairn-plan-v2.json`
+   with Python `jsonschema` (Draft 2020-12, format checker on), run locally as in T-006 and
+   T-023 and recorded in `SOURCES.md`. There is no schema test in the build yet; the JSON
+   Schema validator card adds it (TASKS.md).
 2. Given each golden file, Then it records every limit (deductible and out-of-pocket per tier
    and network), every services row for every printed network with its type per the grammar
    and the director's rules, every coverage-example amount, and `source.page` and
@@ -55,7 +57,6 @@ insurers, so "SBCs from at least 3 different insurers extract correctly" can be 
 | create | `src/test/resources/fixtures/sbc/aetna-seattle-most-preventive-2026.golden.json` | golden |
 | create | `src/test/resources/fixtures/sbc/premera-standard-ppo-2026.golden.json` | golden |
 | modify | `src/test/resources/fixtures/sbc/SOURCES.md` | how each was made, uncovered cells |
-| modify | the existing golden schema test | validate all golden files |
 
 ## Public API
 
@@ -69,7 +70,7 @@ none.
 
 | Test | Level | Covers criteria |
 | --- | --- | --- |
-| existing golden schema test, extended to every `*.golden.json` | unit | 1 |
+| local `jsonschema` validation against v2 (recorded in `SOURCES.md`) | review | 1 |
 | independent reviewer spot check (in the review report) | review | 5 |
 
 ## Security and privacy
