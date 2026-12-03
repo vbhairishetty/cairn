@@ -38,8 +38,11 @@ cards have input. Several choices here change public APIs or cross module lines:
 
 ### Concurrency: compare a version column or the job's lease before commit
 - Pros: Would also reject the stale writer.
-- Cons: `extract` cannot read `jobs` tables, and a version per document needs a second table.
-  More code for the same result.
+- Cons: A version per document needs a second table. Checking the lease does not close the
+  late-commit window either: `extract` may use the `jobs` public API, but the worker records a
+  timed-out job (`markFailed`) on its own thread after the time limit, so a lease check before
+  commit still races with it. Only recording the job's result in the same transaction as the
+  cells would close the window, and that changes ADR 0003.
 
 ## Decision
 
@@ -52,18 +55,26 @@ cards have input. Several choices here change public APIs or cross module lines:
   -> ExtractionResult`, where the result is `Cells(List<ExtractedCell>)` or `Refused(code)`
   with one of six non-retryable codes. T-019 implements it; until then
   `UnavailableCellExtractor` fails every job as `internal_error`.
-- The handler extracts outside any transaction, validates the cells (positions, sections,
-  text length, U+0000, unpaired surrogates, finite boxes, no duplicates), checks the thread's
-  interrupt flag, then calls `RawCellWriter`, a separate transactional bean. Inside one
-  transaction the writer sets `lock_timeout` to 30 seconds, takes
-  `pg_advisory_xact_lock_shared(ns, 0)`, then `pg_advisory_xact_lock(ns,
+- The handler extracts outside any transaction, validates the cells (at most 20,000 cells,
+  positions, sections, text length, U+0000, unpaired surrogates, finite boxes, no duplicates),
+  checks the thread's
+  interrupt flag, then calls `RawCellWriter`, a separate transactional bean. Inside one READ
+  COMMITTED transaction (whatever the session default, so the re-check sees a deletion made
+  while the writer waited) the writer sets `lock_timeout` to 30 seconds, takes
+  `pg_advisory_xact_lock_shared(writers, 0)`, then `pg_advisory_xact_lock(document,
   hashtext(document_id::text))`, re-checks that the document exists through
   `DocumentStore.find`, deletes the document's cells, inserts the new set in batches of 500,
   publishes `CellsExtracted`, and checks the interrupt flag once more before commit.
-  `ns` is the constant `RawCellRepository.LOCK_NAMESPACE`.
-- `RawCells.deleteAll()` takes `pg_advisory_xact_lock(ns, 0)` before deleting, so it waits for
-  any writer past its re-check. Delete-everything removes and commits the document rows first,
-  so a writer that starts later finds its document gone and writes nothing.
+  `writers` and `document` are two different constants in `RawCellRepository`
+  (`WRITERS_LOCK_NAMESPACE`, `DOCUMENT_LOCK_NAMESPACE`), so no document key can equal the
+  writers' key.
+- `RawCells.deleteAll()` refuses to run inside a caller's transaction and runs its own READ
+  COMMITTED transaction. It sets `lock_timeout` to 30 seconds and takes
+  `pg_advisory_xact_lock(writers, 0)` before deleting, so it waits for any writer past its
+  re-check; if a writer holds the lock longer, it fails with a fixed-message
+  `ExtractionException` ("raw cells are busy"). Delete-everything removes and commits the
+  document rows first, so a writer that starts later finds its document gone and writes
+  nothing.
 - `jobs` adds `JobErrorCode.DECOMPRESSION_LIMIT("decompression_limit", false)`, with a
   migration that re-creates `job_last_error_code_check`.
 - `cairn.extract.handler-enabled` (default true) registers the handler; tests that bring their
@@ -77,9 +88,7 @@ cards have input. Several choices here change public APIs or cross module lines:
   `source_cell_id` links (the normalize card owns that). The interrupt check before commit
   narrows, but cannot close, the window in which the worker's time limit passes between the
   check and the commit; the job is then recorded as `parse_timeout` while a complete, valid
-  set is committed. A document whose `hashtext` is 0 shares the writers' lock key; it then
-  waits for other writers and can deadlock with another such document, which Postgres breaks
-  by failing one transaction as a retryable `internal_error`. Between the T-018 and T-019
+  set is committed. Between the T-018 and T-019
   merges every upload ends with a failed extraction job.
 - Follow-ups: T-019 replaces `UnavailableCellExtractor`. The delete-everything card calls
   `RawCells.deleteAll()` after committing the document deletions. The normalize card adds a
