@@ -269,7 +269,15 @@ class CostSharingParserTest {
         Arguments.of("No charge;", UnparsedReason.UNKNOWN_PHRASE),
         Arguments.of("$15 copay/visit for", UnparsedReason.UNKNOWN_PHRASE),
         Arguments.of("No charge (pharmacy)", UnparsedReason.UNKNOWN_PHRASE),
-        Arguments.of("20% coinsurance up to a maximum", UnparsedReason.UNKNOWN_PHRASE));
+        Arguments.of("20% coinsurance up to a maximum", UnparsedReason.UNKNOWN_PHRASE),
+        // One amount or rate only, so minimum and maximum must win over the extra condition.
+        Arguments.of("30% coinsurance; minimum and maximum apply", UnparsedReason.MINIMUM_MAXIMUM),
+        Arguments.of("30% coinsurance for minimum & maximum", UnparsedReason.MINIMUM_MAXIMUM),
+        Arguments.of("$10 copay/prescription; minimum and maximum", UnparsedReason.MINIMUM_MAXIMUM),
+        // Stricter reading accepted by the orchestrator: any second amount is unknown.
+        Arguments.of(
+            "10% coinsurance after $200 copay/stay; waived over $5,000",
+            UnparsedReason.UNKNOWN_PHRASE));
   }
 
   @ParameterizedTest(name = "[{index}] \"{0}\" -> {1}")
