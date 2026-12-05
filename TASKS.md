@@ -27,12 +27,12 @@ cards (DRAFT to READY) in `/plan-day`.
 | T-016 | Replace the README and remove the Ollama exception from v0.1.0 | orchestrator | DONE (PR #20) | - |
 | T-017 | Fix the flaky `JobWorkerPauseIT` idle test | sde1-implementer | DONE (PR #29) | - |
 | T-018 | Store raw cells and publish `CellsExtracted` from the extraction job | sde2-implementer | DONE (PR #31) | - |
-| T-019 | Extract text lines from PDFs in an isolated child process | sde2-implementer | IN_REVIEW (PR #35) | T-018, T-020 |
+| T-019 | Extract text lines from PDFs in an isolated child process | sde2-implementer | DONE (PR #35) | T-018, T-020 |
 | T-020 | Aetna and Premera SBC fixtures, CI fetch, no-PDF guard | sde1-implementer | DONE (PR #30) | - |
 | T-021 | Hand-checked golden files for the Aetna and Premera SBCs | orchestrator | DONE (PR #33) | T-020, T-023 |
 | T-022 | Make the foreign-host large-body test independent of socket buffers | sde1-implementer | DONE (PR #34) | - |
 | T-023 | Plan format version 2: pharmacy limits and open-ended coverage periods | sde1-implementer | DONE (PR #32) | - |
-| T-025 | Bound every request in the upload-limits test and confirm the parse time limit under load | sde1-implementer | READY | - |
+| T-025 | Bound every request in the upload-limits test and confirm the parse time limit under load | sde1-implementer | IN_REVIEW (PR #36) | - |
 
 ## Day 2 onward
 
