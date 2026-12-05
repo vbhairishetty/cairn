@@ -26,6 +26,7 @@ import java.util.Arrays;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.LockSupport;
 import java.util.stream.Stream;
@@ -217,13 +218,10 @@ class UploadLimitsSecurityTest {
     CompletableFuture<HttpResponse<String>> first = sendAsync(body);
     CompletableFuture<HttpResponse<String>> second = sendAsync(body);
     long unrelatedStart = System.nanoTime();
-    HttpResponse<String> unrelated =
-        HTTP.send(
-            HttpRequest.newBuilder(uri(port, "/api/v1/jobs/" + UUID.randomUUID())).GET().build(),
-            HttpResponse.BodyHandlers.ofString());
+    HttpResponse<String> unrelated = unrelatedGet();
     Duration unrelatedTook = Duration.ofNanos(System.nanoTime() - unrelatedStart);
-    HttpResponse<String> firstResponse = first.get(60, TimeUnit.SECONDS);
-    HttpResponse<String> secondResponse = second.get(60, TimeUnit.SECONDS);
+    HttpResponse<String> firstResponse = answer(first, "first upload");
+    HttpResponse<String> secondResponse = answer(second, "second upload");
     Duration bothTook = Duration.ofNanos(System.nanoTime() - start);
     long heapGrowth = heap.stop();
 
@@ -231,7 +229,9 @@ class UploadLimitsSecurityTest {
     assertProblem(secondResponse, 422, "decompression_limit");
     assertThat(bothTook).isLessThan(Duration.ofSeconds(15));
     assertThat(unrelated.statusCode()).isEqualTo(404);
-    assertThat(unrelatedTook).isLessThan(Duration.ofSeconds(1));
+    assertThat(unrelatedTook)
+        .as("unrelated GET took %d ms while the upload was refused", unrelatedTook.toMillis())
+        .isLessThan(Duration.ofSeconds(1));
     assertThat(heapGrowth).isLessThan(512L * 1024 * 1024);
     assertNothingKept(data);
   }
@@ -250,19 +250,36 @@ class UploadLimitsSecurityTest {
 
     CompletableFuture<HttpResponse<String>> upload = sendAsync(body);
     long unrelatedStart = System.nanoTime();
-    HttpResponse<String> unrelated =
-        HTTP.send(
-            HttpRequest.newBuilder(uri(port, "/api/v1/jobs/" + UUID.randomUUID())).GET().build(),
-            HttpResponse.BodyHandlers.ofString());
+    HttpResponse<String> unrelated = unrelatedGet();
     Duration unrelatedTook = Duration.ofNanos(System.nanoTime() - unrelatedStart);
-    HttpResponse<String> response = upload.get(60, TimeUnit.SECONDS);
+    HttpResponse<String> response = answer(upload, "upload");
     long heapGrowth = heap.stop();
 
     assertProblem(response, 422, "decompression_limit");
     assertThat(unrelated.statusCode()).isEqualTo(404);
-    assertThat(unrelatedTook).isLessThan(Duration.ofSeconds(1));
+    assertThat(unrelatedTook)
+        .as("unrelated GET took %d ms while the upload was refused", unrelatedTook.toMillis())
+        .isLessThan(Duration.ofSeconds(1));
     assertThat(heapGrowth).isLessThan(512L * 1024 * 1024);
     assertNothingKept(data);
+  }
+
+  /** Waits a little longer than the request's own timeout, so that one names the stall first. */
+  private static HttpResponse<String> answer(
+      CompletableFuture<HttpResponse<String>> future, String name) throws Exception {
+    try {
+      return future.get(75, TimeUnit.SECONDS);
+    } catch (TimeoutException e) {
+      throw new AssertionError("request '" + name + "' did not answer within 75 s", e);
+    }
+  }
+
+  private HttpResponse<String> unrelatedGet() throws IOException, InterruptedException {
+    return BoundedHttp.get(
+        HTTP,
+        uri(port, "/api/v1/jobs/" + UUID.randomUUID()),
+        "unrelated GET during upload",
+        BoundedHttp.QUICK_TIMEOUT);
   }
 
   private CompletableFuture<HttpResponse<String>> sendAsync(byte[] body) {
@@ -361,14 +378,12 @@ class UploadLimitsSecurityTest {
       throws IOException, InterruptedException {
     HttpRequest.Builder request =
         HttpRequest.newBuilder(uri(serverPort, "/api/v1/documents"))
-            .timeout(Duration.ofSeconds(60))
             .header("Content-Type", "multipart/form-data; boundary=" + BOUNDARY);
     byte[] payload = body;
     if (csrf != Csrf.NONE) {
       HttpResponse<String> probe =
-          HTTP.send(
-              HttpRequest.newBuilder(uri(serverPort, "/api/v1/csrf")).GET().build(),
-              HttpResponse.BodyHandlers.ofString());
+          BoundedHttp.get(
+              HTTP, uri(serverPort, "/api/v1/csrf"), "CSRF token probe", BoundedHttp.QUICK_TIMEOUT);
       String token = JsonPath.read(probe.body(), "$.token");
       request.header(
           "Cookie", probe.headers().firstValue("Set-Cookie").orElseThrow().split(";", 2)[0]);
@@ -378,9 +393,11 @@ class UploadLimitsSecurityTest {
         payload = withTokenField(token, body);
       }
     }
-    return HTTP.send(
-        request.POST(HttpRequest.BodyPublishers.ofByteArray(payload)).build(),
-        HttpResponse.BodyHandlers.ofString());
+    return BoundedHttp.send(
+        HTTP,
+        request.POST(HttpRequest.BodyPublishers.ofByteArray(payload)),
+        "upload",
+        BoundedHttp.UPLOAD_TIMEOUT);
   }
 
   private static byte[] multipart(byte[] pdf) throws IOException {
