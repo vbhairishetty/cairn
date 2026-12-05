@@ -43,13 +43,15 @@ answer is either explained or fixed, never retried away.
    (twice as many busy processes as cores, in a throwaway harness, not committed), Then the
    report records, for each run, the server-side time from upload to answer (from the existing
    log line's `durationMs`, or a test-only measurement), the outcome, and the longest time.
-2a. Given a bomb spelling that passes the decode budget and reaches the separate PDF process
-   (for example the tab-after-`stream` spelling, which the child counts as one page, or a
-   spelling that makes the child run out of memory), When it runs 20 times under the same CPU
-   oversubscription, Then the report records, for each run, the time from upload to answer, the
-   outcome, and the longest time, so the child's 30-second limit itself is measured under load.
-   (Added by the director on 2026-12-04, after round 1 showed the `SPACE_BEFORE_LINE_FEED` case is
-   refused by the decode budget before any child starts.)
+2a. Given the separate PDF process alone (`IsolatedPageCounter.countInChild` with the STANDARD
+   bomb, production heap and time limit), When it runs 20 times under the same CPU
+   oversubscription, Then the report records for each run the child's start time, the answer
+   time, the outcome and the exit path, and the longest time. (Added by the director on
+   2026-12-04; reworded the same day, decision 2a-a, to what can be measured: a bomb runs the
+   child out of memory long before 30 seconds, and every bomb spelling is refused by the decode
+   budget on the real upload path, so the child's 30-second limit and self-halt are not reached
+   under load. They stay covered by `IsolatedPageCounterTest`'s time-limit and killed-parent
+   tests.)
 3. Given those results, Then the report states whether the 30-second limit plus the 2-second
    self-halt held in every run. If it did not, stop and return NEEDS_DECISION with the evidence;
    do not raise any limit or timeout.
