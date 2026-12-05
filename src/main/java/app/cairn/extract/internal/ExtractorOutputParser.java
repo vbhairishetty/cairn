@@ -39,7 +39,8 @@ final class ExtractorOutputParser {
       Map.of(
           "needs_ocr", JobErrorCode.NEEDS_OCR,
           "encrypted_pdf", JobErrorCode.ENCRYPTED_PDF,
-          "too_many_pages", JobErrorCode.TOO_MANY_PAGES);
+          "too_many_pages", JobErrorCode.TOO_MANY_PAGES,
+          "not_an_sbc", JobErrorCode.NOT_AN_SBC);
   private static final Map<String, CellSection> SECTIONS = sections();
 
   private static final JsonMapper JSON =
