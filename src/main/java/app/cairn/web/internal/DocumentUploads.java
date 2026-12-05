@@ -13,8 +13,8 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 /**
- * The upload use case (design section 4): store the file, then make sure it has an extraction job.
- * Enqueue is idempotent, so a crash between the two calls is fixed by uploading again.
+ * The upload use case (design section 4): store the file, then make sure an SBC has an extraction
+ * job. Enqueue is idempotent, so a crash between the two calls is fixed by uploading again.
  */
 @Service
 class DocumentUploads {
@@ -27,7 +27,7 @@ class DocumentUploads {
     this.jobs = jobs;
   }
 
-  /** Outcome of an upload: the store result and, when the file is stored, its job. */
+  /** Outcome of an upload: the store result and, for a stored SBC, its job (else null). */
   record Outcome(StoreResult result, UUID jobId) {}
 
   Outcome upload(DocumentKind kind, InputStream pdf) {
@@ -36,6 +36,10 @@ class DocumentUploads {
       return new Outcome(result, null);
     }
     StoredDocument document = stored.document();
+    if (document.kind() != DocumentKind.SBC) {
+      // Dental, vision and brochure files are kept for manual entry; only an SBC can be extracted.
+      return new Outcome(result, null);
+    }
     UUID jobId = jobs.enqueue(JobType.EXTRACT, document.id());
     if (!document.created()) {
       requeueIfFailed(jobId);

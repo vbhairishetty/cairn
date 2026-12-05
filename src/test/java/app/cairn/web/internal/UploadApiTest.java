@@ -1,6 +1,7 @@
 package app.cairn.web.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -39,6 +40,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -161,6 +163,47 @@ class UploadApiTest {
         .get()
         .extracting(JobView::documentId, JobView::status)
         .containsExactly(documentId, JobStatus.QUEUED);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"dental", "vision", "brochure"})
+  void nonSbcUploadIsStoredWithItsKindAndGetsNoJob(String kind) throws Exception {
+    MvcResult result =
+        mvc.perform(upload(SyntheticPdfs.withPages(1), kind))
+            .andExpect(status().isAccepted())
+            .andExpect(jsonPath("$.jobId").value(nullValue()))
+            .andReturn();
+
+    UUID documentId = id(result, "$.documentId");
+    assertThat(documents.find(documentId)).get().extracting(d -> d.kind().code()).isEqualTo(kind);
+    assertThat(data.jobCount()).isZero();
+    assertThat(data.files()).hasSize(1);
+  }
+
+  @Test
+  void sameNonSbcFileAgainReturns200WithNullJobAndNoJob() throws Exception {
+    byte[] pdf = SyntheticPdfs.withPages(1);
+    MvcResult first =
+        mvc.perform(upload(pdf, "dental")).andExpect(status().isAccepted()).andReturn();
+
+    mvc.perform(upload(pdf, "dental"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.documentId").value(id(first, "$.documentId").toString()))
+        .andExpect(jsonPath("$.jobId").value(nullValue()));
+    assertThat(data.documentCount()).isEqualTo(1);
+    assertThat(data.jobCount()).isZero();
+  }
+
+  @Test
+  void sameFileFirstAsDentalThenAsSbcReturns409AndNoJob() throws Exception {
+    byte[] pdf = SyntheticPdfs.withPages(1);
+    UUID documentId = id(mvc.perform(upload(pdf, "dental")).andReturn(), "$.documentId");
+
+    mvc.perform(upload(pdf, "sbc"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("kind_conflict"))
+        .andExpect(jsonPath("$.documentId").value(documentId.toString()));
+    assertThat(data.jobCount()).isZero();
   }
 
   @Test

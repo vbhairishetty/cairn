@@ -21,6 +21,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 class DocumentUploadsTest {
 
@@ -69,6 +71,47 @@ class DocumentUploadsTest {
     assertThat(jobs.calls).containsExactly("enqueue", "status", "requeue");
   }
 
+  @ParameterizedTest
+  @EnumSource(
+      value = DocumentKind.class,
+      names = {"DENTAL", "VISION", "BROCHURE"})
+  void newNonSbcDocumentGetsNoJob(DocumentKind kind) {
+    RecordingJobQueue jobs = new RecordingJobQueue(JobStatus.FAILED, false);
+    DocumentUploads uploads = new DocumentUploads(storeReturning(stored(kind, true)), jobs);
+
+    DocumentUploads.Outcome outcome = uploads.upload(kind, empty());
+
+    assertThat(outcome.jobId()).isNull();
+    assertThat(outcome.result()).isEqualTo(stored(kind, true));
+    assertThat(jobs.calls).isEmpty();
+  }
+
+  @ParameterizedTest
+  @EnumSource(
+      value = DocumentKind.class,
+      names = {"DENTAL", "VISION", "BROCHURE"})
+  void sameNonSbcFileAgainGetsNoJobAndRequeuesNothing(DocumentKind kind) {
+    RecordingJobQueue jobs = new RecordingJobQueue(JobStatus.FAILED, false);
+    DocumentUploads uploads = new DocumentUploads(storeReturning(stored(kind, false)), jobs);
+
+    DocumentUploads.Outcome outcome = uploads.upload(kind, empty());
+
+    assertThat(outcome.jobId()).isNull();
+    assertThat(jobs.calls).isEmpty();
+  }
+
+  @Test
+  void kindConflictQueuesNothing() {
+    RecordingJobQueue jobs = new RecordingJobQueue(JobStatus.QUEUED, false);
+    StoreResult conflict = new StoreResult.KindConflict(DOCUMENT);
+    DocumentUploads uploads = new DocumentUploads(storeReturning(conflict), jobs);
+
+    DocumentUploads.Outcome outcome = uploads.upload(DocumentKind.DENTAL, empty());
+
+    assertThat(outcome.jobId()).isNull();
+    assertThat(jobs.calls).isEmpty();
+  }
+
   @Test
   void rejectedUploadQueuesNothing() {
     RecordingJobQueue jobs = new RecordingJobQueue(JobStatus.QUEUED, false);
@@ -83,8 +126,12 @@ class DocumentUploadsTest {
   }
 
   private static StoreResult stored(boolean created) {
+    return stored(DocumentKind.SBC, created);
+  }
+
+  private static StoreResult stored(DocumentKind kind, boolean created) {
     return new StoreResult.Stored(
-        new StoredDocument(DOCUMENT, DocumentKind.SBC, "a".repeat(64), 10, 1, created));
+        new StoredDocument(DOCUMENT, kind, "a".repeat(64), 10, 1, created));
   }
 
   private static InputStream empty() {

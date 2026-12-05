@@ -1,7 +1,7 @@
 ---
 id: T-026
 title: Parse cost-sharing cell text into typed rules
-status: IN_REVIEW
+status: DONE
 complexity: high
 risk: high
 agent: sde2-implementer

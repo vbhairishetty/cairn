@@ -22,10 +22,10 @@ rewritten except to correct a factual error.
 
 | Measure | Count |
 | --- | --- |
-| Tasks merged | 23 |
-| Review rounds (total) | 66 |
-| Reviewer findings (High / Medium / Low) | 4 / 54 / 178 |
-| Security findings (High / Medium / Low) | 2 / 19 / 102 |
+| Tasks merged | 26 |
+| Review rounds (total) | 72 |
+| Reviewer findings (High / Medium / Low) | 6 / 56 / 188 |
+| Security findings (High / Medium / Low) | 2 / 20 / 111 |
 | Agent outputs rejected by the orchestrator | 1 |
 | CI failures after local gates passed | 5 |
 
@@ -702,3 +702,64 @@ rewritten except to correct a factual error.
   timed out in three local full builds under load during this task.
 - Interview note: "Security hid oversized images in nine places a PDF can hold them, and probed
   four more, and showed with a 64 MB process that none was decoded."
+
+### T-025: Bound every request in the upload-limits test and measure the time limit under load (2026-12-05)
+- Pull request: https://github.com/vbhairishetty/cairn/pull/36
+- Implementer: sde1-implementer (Sonnet); rounds: 3
+- Most important finding (security S1 Medium and review R1 High, found independently): the round 2
+  "child under load" measurement timed the app's own 30-second timer, not the separate PDF
+  process. Raising the decode budget to reach the child made the in-app budget decode the whole
+  bomb inside the timer; the child started only after the answer. The orchestrator had already
+  reported the limit as "held" to the director and corrected that. Round 3 drove the child
+  directly with start-time evidence: it starts within 44 ms and runs out of memory within 4.6 s.
+- Reviewer findings: 2 High, 1 Medium, 4 Low. The second High was that criterion 2a could not be
+  met as worded (a bomb exhausts the child's heap long before 30 s); the director reworded it to
+  what was measured (2a-a). Others: a stalled-server test that would hang without its own timeout,
+  an IPv4-only test URI, unnamed awaited futures.
+- Security findings: 0 High, 1 Medium, 5 Low (wording of the measured figures, a log-entry
+  overclaim in T-019's interview note).
+- Rejected: the round 2 measurement and the orchestrator's "limit held" summary.
+- CI: passed first time.
+- Director decisions: T-025 itself; criterion 2a added, then reworded (2a-a).
+- Interview note: "Two layers answered with the same error code, so the only way to know which
+  limit held was to record when the child actually started."
+
+### T-026: Parse cost-sharing cell text into typed rules (2026-12-05)
+- Pull request: https://github.com/vbhairishetty/cairn/pull/37; built in a parallel git worktree
+  next to T-025 (director, 2026-12-04)
+- Implementer: sde2-implementer (Opus); rounds: 2. The card was READY_WITH_FIXES after its
+  readiness review (signatures, the exemption scope, a reason for each of the 20 unparsed golden
+  texts, no flaky timing).
+- Most important finding (review R1, Medium): nothing pinned that "minimum and maximum" outranks
+  "extra condition"; the repeated-role guard shielded the only test case, so swapping the two
+  checks left every test green.
+- Reviewer findings: 0 High, 1 Medium, 3 Low (24 of 27 mutants killed in round 1; two survivors
+  were equivalent layered guards).
+- Security findings: 0 High, 0 Medium, 2 Low. 300,000 random and targeted inputs: no exception,
+  slowest call 0.5 ms; no path lets a hostile number reach `BigDecimal` or make `Money` throw.
+- Rejected: nothing.
+- CI: passed first time.
+- Director decisions: approve the card; push once security passes.
+- Interview note: "All 180 cells of three insurers' tables parse exactly, and every cell the
+  grammar cannot read says why, instead of guessing."
+
+### T-027: Tag each extracted line with its SBC section and refuse non-SBCs (2026-12-05)
+- Pull request: https://github.com/vbhairishetty/cairn/pull/38 (the first squash-merged pull
+  request; also carried the one-commit-per-PR rule and the README extraction row)
+- Implementer: sde2-implementer (Opus); rounds: 1. The card went through two readiness reviews:
+  the first found the orchestrator had claimed all three SBCs split "Common Medical Event" the
+  same way after checking only Aetna; the rules were then confirmed against a real child run of
+  all three fixtures before the card was approved.
+- Most important finding (implementer): once the child refuses non-SBCs, existing tests that
+  upload a one-line synthetic PDF would be refused; their fixtures now carry two required
+  headings, with no assertion weakened.
+- Reviewer findings: 0 High, 0 Medium, 3 Low (13 of 15 mutants killed; the survivors are
+  unrealistic layouts).
+- Security findings: 0 High, 0 Medium, 2 Low. Raised a product gap the director decided: dental,
+  vision and brochure uploads would always fail as `not_an_sbc` (decision (a)).
+- Rejected: nothing.
+- CI: passed first time after resolving a threat-model conflict with T-025.
+- Director decisions: the design wording for the heading rule; push; README row "In progress";
+  decision (a); one commit per PR and squash-only merges.
+- Interview note: "Position-sorted extraction interleaves table headers differently in every
+  insurer's PDF, so the section finder keys on the one column header all three always print."
