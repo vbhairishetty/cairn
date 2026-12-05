@@ -49,6 +49,19 @@ final class ExtractTestPdfs {
     }
   }
 
+  /**
+   * Two lines the section locator counts as 2 of the 3 required SBC headings, so the child prints
+   * the cells of a synthetic PDF instead of refusing it as {@code not_an_sbc}.
+   */
+  static final List<String> HEADINGS =
+      List.of("Important Questions FAKE", "About these Coverage Examples: FAKE");
+
+  /** A page with the {@link #HEADINGS}, one per line, to put after the pages a test is about. */
+  static Page headingsPage() {
+    return Page.letter(
+        new Text(72, 700, 12, HEADINGS.get(0)), new Text(72, 650, 12, HEADINGS.get(1)));
+  }
+
   /** The width of a WinAnsi string in Helvetica, in points. */
   static double width(String content, double size) {
     try {
@@ -125,7 +138,7 @@ final class ExtractTestPdfs {
   /**
    * One page with a text line and a huge image in the given placement: 20,000 x 20,000 RGB pixels
    * (1.2 GB decoded) as two nested Flate layers of zeros, or a JPX, JBIG2 or DCT stream whose
-   * header claims a huge size. Every file stays small.
+   * header claims a huge size, then a {@link #headingsPage}. Every file stays small.
    */
   static byte[] imageBomb(Placement placement, String line) {
     try (PDDocument document = document()) {
@@ -179,6 +192,7 @@ final class ExtractTestPdfs {
         }
       }
       document.addPage(page);
+      document.addPage(page(document, headingsPage()));
       return save(document);
     } catch (IOException e) {
       throw new UncheckedIOException(e);
@@ -361,7 +375,7 @@ final class ExtractTestPdfs {
 
   /**
    * One page whose text uses a TrueType font that is not embedded, so PDFBox looks for a system
-   * font to stand in and builds its font cache.
+   * font to stand in and builds its font cache, then a {@link #headingsPage}.
    */
   static byte[] nonEmbeddedTrueType(String line) {
     try (PDDocument document = document()) {
@@ -376,6 +390,7 @@ final class ExtractTestPdfs {
       page.getResources().getCOSObject().setItem(COSName.FONT, fonts);
       appendContent(document, page, "BT /TT1 10 Tf 20 700 Td (" + line + ") Tj ET\n");
       document.addPage(page);
+      document.addPage(page(document, headingsPage()));
       return save(document);
     } catch (IOException e) {
       throw new UncheckedIOException(e);

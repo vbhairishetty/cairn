@@ -19,7 +19,11 @@ import org.junit.jupiter.params.provider.CsvSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Criteria 1 and 9: the child's lines, boxes and refusals, run in this JVM. */
+/**
+ * T-019 criteria 1 and 9 and T-027 criterion 5: the child's lines, sections, boxes and refusals,
+ * run in this JVM. A PDF that should print cells ends with {@link ExtractTestPdfs#headingsPage}, so
+ * the section locator accepts it as an SBC.
+ */
 class TextExtractorMainTest {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -28,31 +32,69 @@ class TextExtractorMainTest {
   @TempDir Path dir;
 
   @Test
-  void eachNonBlankVisualLineIsOneOtherCellWithRowsCountingFromZeroOnEachPage() throws IOException {
+  void eachNonBlankVisualLineIsOneCellWithItsSectionAndRowsCountingFromZeroOnEachPage()
+      throws IOException {
     byte[] pdf =
         ExtractTestPdfs.pdf(
             Page.letter(
-                new Text(72, 700, 12, "Overall deductible FAKE-500"),
-                new Text(72, 650, 12, "Out-of-pocket limit FAKE-9000 per person here")),
-            Page.letter(new Text(72, 700, 12, "Emergency room care FAKE copay for each visit")));
+                new Text(72, 700, 12, "FAKE Health Plan summary of benefits"),
+                new Text(72, 650, 12, "Important Questions Answers Why This Matters:"),
+                new Text(72, 600, 12, "Overall deductible FAKE-500")),
+            Page.letter(
+                new Text(72, 700, 12, "About these Coverage Examples:"),
+                new Text(72, 650, 12, "Total Example Cost FAKE")));
 
     TextExtractorMain.Result result = run(pdf, 50);
 
     assertThat(result.exitCode()).isZero();
-    assertThat(result.lines()).hasSize(3);
+    assertThat(result.lines()).hasSize(5);
     assertThat(result.lines().stream().map(TextExtractorMainTest::position).toList())
-        .containsExactly("1 other 0 0", "1 other 1 0", "2 other 0 0");
+        .containsExactly(
+            "1 header 0 0",
+            "1 important_questions 1 0",
+            "1 important_questions 2 0",
+            "2 coverage_examples 0 0",
+            "2 coverage_examples 1 0");
     assertThat(result.lines().stream().map(line -> json(line).get("text").stringValue()).toList())
         .containsExactly(
+            "FAKE Health Plan summary of benefits",
+            "Important Questions Answers Why This Matters:",
             "Overall deductible FAKE-500",
-            "Out-of-pocket limit FAKE-9000 per person here",
-            "Emergency room care FAKE copay for each visit");
+            "About these Coverage Examples:",
+            "Total Example Cost FAKE");
+  }
+
+  @Test
+  void aBrochureWithOnlyTheCoverageExamplesHeadingIsNotAnSbcAndPrintsNoCells() throws IOException {
+    byte[] pdf =
+        ExtractTestPdfs.pdf(
+            Page.letter(
+                new Text(72, 700, 12, "FAKE International Student Plan brochure"),
+                new Text(72, 650, 12, "About these Coverage Examples:"),
+                new Text(72, 600, 12, "Policy maximum FAKE per covered person per year")));
+
+    TextExtractorMain.Result result = run(pdf, 50);
+
+    assertThat(result).isEqualTo(new TextExtractorMain.Result(0, List.of("not_an_sbc")));
+  }
+
+  @Test
+  void aScannedBrochureStillNeedsOcrBecauseTheScanCheckRunsFirst() throws IOException {
+    byte[] pdf =
+        ExtractTestPdfs.pdf(Page.letter(new Text(72, 650, 12, "About these Coverage Examples:")));
+
+    TextExtractorMain.Result result = run(pdf, 50);
+
+    assertThat(result).isEqualTo(new TextExtractorMain.Result(0, List.of("needs_ocr")));
   }
 
   @Test
   void eachLineHasExactlyTheSixKeys() throws IOException {
     TextExtractorMain.Result result =
-        run(ExtractTestPdfs.pdf(Page.letter(new Text(72, 700, 12, "A".repeat(60)))), 50);
+        run(
+            ExtractTestPdfs.pdf(
+                Page.letter(new Text(72, 700, 12, "A".repeat(60))), ExtractTestPdfs.headingsPage()),
+            50);
 
     assertThat(json(result.lines().getFirst()).propertyNames())
         .containsExactlyInAnyOrder("page", "section", "row", "col", "text", "bbox");
@@ -61,7 +103,9 @@ class TextExtractorMainTest {
   @Test
   void boxOnAnUnrotatedPageIsMeasuredFromTheTopLeft() throws IOException {
     String line = "Specialist visit FAKE copay applies here for every visit";
-    byte[] pdf = ExtractTestPdfs.pdf(Page.letter(new Text(72, 700, 12, line)));
+    byte[] pdf =
+        ExtractTestPdfs.pdf(
+            Page.letter(new Text(72, 700, 12, line)), ExtractTestPdfs.headingsPage());
 
     double[] box = box(run(pdf, 50).lines().getFirst());
 
@@ -81,7 +125,8 @@ class TextExtractorMainTest {
     String line = "Rotated page line with enough letters to pass the check";
     byte[] pdf =
         ExtractTestPdfs.pdf(
-            new Page(PDRectangle.LETTER, null, 90, List.of(new Text(30, 20, 12, line))));
+            new Page(PDRectangle.LETTER, null, 90, List.of(new Text(30, 20, 12, line))),
+            ExtractTestPdfs.headingsPage());
 
     TextExtractorMain.Result result = run(pdf, 50);
     double[] box = box(result.lines().getFirst());
@@ -103,7 +148,8 @@ class TextExtractorMainTest {
     String line = "Rotated landscape line ".repeat(6).strip();
     byte[] pdf =
         ExtractTestPdfs.pdf(
-            new Page(PDRectangle.LETTER, null, 90, List.of(new Text(30, 20, 12, line))));
+            new Page(PDRectangle.LETTER, null, 90, List.of(new Text(30, 20, 12, line))),
+            ExtractTestPdfs.headingsPage());
 
     double[] box = box(run(pdf, 50).lines().getFirst());
 
@@ -121,7 +167,8 @@ class TextExtractorMainTest {
     PDRectangle crop = new PDRectangle(100, 100, 400, 600);
     byte[] pdf =
         ExtractTestPdfs.pdf(
-            new Page(PDRectangle.LETTER, crop, 90, List.of(new Text(150, 200, 10, line))));
+            new Page(PDRectangle.LETTER, crop, 90, List.of(new Text(150, 200, 10, line))),
+            ExtractTestPdfs.headingsPage());
 
     double[] box = box(run(pdf, 50).lines().getFirst());
 
@@ -138,7 +185,8 @@ class TextExtractorMainTest {
     PDRectangle crop = new PDRectangle(100, 100, 400, 600);
     byte[] pdf =
         ExtractTestPdfs.pdf(
-            new Page(PDRectangle.LETTER, crop, 0, List.of(new Text(150, 600, 10, line))));
+            new Page(PDRectangle.LETTER, crop, 0, List.of(new Text(150, 600, 10, line))),
+            ExtractTestPdfs.headingsPage());
 
     double[] box = box(run(pdf, 50).lines().getFirst());
 
@@ -160,11 +208,12 @@ class TextExtractorMainTest {
                 PDRectangle.LETTER,
                 crop,
                 0,
-                List.of(new Text(20, 750, 10, outside), new Text(150, 600, 10, inside))));
+                List.of(new Text(20, 750, 10, outside), new Text(150, 600, 10, inside))),
+            ExtractTestPdfs.headingsPage());
 
     TextExtractorMain.Result result = run(pdf, 50);
 
-    assertThat(result.lines()).hasSize(2);
+    assertThat(result.lines()).hasSize(4);
     JsonNode first = json(result.lines().getFirst());
     assertThat(first.get("text").stringValue()).isEqualTo(outside);
     double[] box = box(result.lines().getFirst());
@@ -176,7 +225,10 @@ class TextExtractorMainTest {
 
   @Test
   void boxValuesAreRoundedToTwoDecimals() throws IOException {
-    byte[] pdf = ExtractTestPdfs.pdf(Page.letter(new Text(72.123, 700.456, 11.7, "A".repeat(60))));
+    byte[] pdf =
+        ExtractTestPdfs.pdf(
+            Page.letter(new Text(72.123, 700.456, 11.7, "A".repeat(60))),
+            ExtractTestPdfs.headingsPage());
 
     String line = run(pdf, 50).lines().getFirst();
 
@@ -192,7 +244,8 @@ class TextExtractorMainTest {
                     72,
                     700,
                     12,
-                    "  Co\u0001pay\u0002per   visit  FAKE amount line for the plan year  ")));
+                    "  Co\u0001pay\u0002per   visit  FAKE amount line for the plan year  ")),
+            ExtractTestPdfs.headingsPage());
 
     TextExtractorMain.Result result = run(pdf, 50);
 
@@ -202,7 +255,9 @@ class TextExtractorMainTest {
 
   @Test
   void aLineOfExactly2000CharactersIsEmitted() throws IOException {
-    byte[] pdf = ExtractTestPdfs.pdf(Page.letter(new Text(10, 700, 0.5, "i".repeat(2_000))));
+    byte[] pdf =
+        ExtractTestPdfs.pdf(
+            Page.letter(new Text(10, 700, 0.5, "i".repeat(2_000))), ExtractTestPdfs.headingsPage());
 
     TextExtractorMain.Result result = run(pdf, 50);
 
@@ -229,19 +284,24 @@ class TextExtractorMainTest {
   }
 
   @Test
-  void averageOf50CharactersPerPagePrintsTheCells() throws IOException {
+  void averageOf50CharactersPerPagePassesTheScanCheckAndReachesTheSbcCheck() throws IOException {
     TextExtractorMain.Result result = run(ExtractTestPdfs.lettersPerPage(50, 50), 50);
 
-    assertThat(result.exitCode()).isZero();
-    assertThat(result.lines()).hasSize(2);
+    assertThat(result).isEqualTo(new TextExtractorMain.Result(0, List.of("not_an_sbc")));
   }
 
   @Test
   void aBlankPageAmongTextPagesCountsTowardsThePageCountAndHasNoRows() throws IOException {
-    TextExtractorMain.Result result = run(ExtractTestPdfs.lettersPerPage(120, 0, 60), 50);
+    byte[] pdf =
+        ExtractTestPdfs.pdf(
+            Page.letter(new Text(20, 700, 8, "Important Questions " + "A".repeat(100))),
+            Page.letter(),
+            Page.letter(new Text(20, 700, 8, "About these Coverage Examples: " + "A".repeat(29))));
+
+    TextExtractorMain.Result result = run(pdf, 50);
 
     assertThat(result.lines().stream().map(TextExtractorMainTest::position).toList())
-        .containsExactly("1 other 0 0", "3 other 0 0");
+        .containsExactly("1 important_questions 0 0", "3 coverage_examples 0 0");
   }
 
   @Test
@@ -274,9 +334,12 @@ class TextExtractorMainTest {
 
   @Test
   void exactlyThePageLimitIsExtracted() throws IOException {
-    TextExtractorMain.Result result = run(ExtractTestPdfs.textPages(3), 3);
+    Page text = Page.letter(new Text(20, 700, 8, "A".repeat(60)));
+    byte[] pdf = ExtractTestPdfs.pdf(text, text, ExtractTestPdfs.headingsPage());
 
-    assertThat(result.lines()).hasSize(3);
+    TextExtractorMain.Result result = run(pdf, 3);
+
+    assertThat(result.lines()).hasSize(4);
   }
 
   @Test
