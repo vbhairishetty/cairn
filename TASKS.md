@@ -32,7 +32,10 @@ cards (DRAFT to READY) in `/plan-day`.
 | T-021 | Hand-checked golden files for the Aetna and Premera SBCs | orchestrator | DONE (PR #33) | T-020, T-023 |
 | T-022 | Make the foreign-host large-body test independent of socket buffers | sde1-implementer | DONE (PR #34) | - |
 | T-023 | Plan format version 2: pharmacy limits and open-ended coverage periods | sde1-implementer | DONE (PR #32) | - |
-| T-025 | Bound every request in the upload-limits test and confirm the parse time limit under load | sde1-implementer | IN_REVIEW (PR #36) | - |
+| T-025 | Bound every request in the upload-limits test and confirm the parse time limit under load | sde1-implementer | DONE (PR #36) | - |
+| T-026 | Parse cost-sharing cell text into typed rules | sde2-implementer | DONE (PR #37) | - |
+| T-027 | Tag each extracted line with its SBC section and refuse non-SBCs | sde2-implementer | DONE (PR #38) | - |
+| T-032 | Create an extraction job only for SBC uploads | sde1-implementer | IN_PROGRESS | - |
 
 ## Day 2 onward
 
@@ -277,6 +280,21 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
   add the four extra placements security probed (annotation appearance, shadings, JPX in a form,
   image inside BT/ET) to `ImageStreamNotDecodedTest`; vertical text gets a box in its own frame
   (for the table-reading card).
+- Director decisions (2026-12-04 and 2026-12-05): D8a, when `er_physician` is priced with the
+  `er_facility` rule, merge the substituted physician price into the facility event so the copay
+  is charged once per visit (engine cards); non-SBC uploads, decision (a): create an extraction
+  job only for `sbc` uploads and store the other kinds for manual entry (a small card; until it
+  lands, dental, vision and brochure uploads fail as `not_an_sbc`); one commit per pull request,
+  squash-merged, and the repository allows squash merges only (rule in `git-and-delivery.md`).
+- From T-026 (reviews, Low): the wiring card logs only a parse result's kind and
+  `UnparsedReason`, never the record (its `toString` prints the copay), with a `LogPrivacyTest`
+  case; optionally move the parser's pathological-input cases into a `CostSharingParserSecurityTest`
+  so the `*SecurityTest` sweep runs them.
+- From T-027 (reviews, Low): pin that a rejected services heading never back-fills
+  (`aRejectedServicesHeadingDoesNotRetagAnImportantQuestionsLine`) and that a line matching two
+  rules takes the first rule's section and counts for both; comment the renamed 50-characters
+  scan-boundary test; run the linear-time test with lines near the 2,000-character cap. For
+  T-028: `raw_cell.section` is chosen by the document itself and is never a trust signal.
 - After v0.1.0 (director, 2026-12-01): upgrade Spring Boot 4.1.3 to 4.2.x and Spring Modulith
   2.1.3 to 2.2.x together in one card (Modulith 2.2 is built against Boot 4.2), with full
   review and an ADR 0005 and `CLAUDE.md` update (Dependabot #25 and #23 closed); upgrade the
@@ -294,6 +312,10 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
   `enforcer.skipRules` in the pom and `.mvn` files (T-009 review R9).
 - README Privacy connection sentence: update it if the email stretch (Mailpit SMTP) ships, and
   keep Chart.js and Swagger UI assets bundled locally, never from a CDN (T-008 security S1).
+- T-032 security Lows: (S1) `UploadLimitsSecurityTest` sends only kind `sbc`; add a fake PDF
+  (415) and a 51-page PDF (422) for `dental`, `vision` and `brochure`. (S2) The re-extract card
+  must refuse non-SBC documents (endpoint or handler) with a test. (S3) Old failed `not_an_sbc`
+  jobs on non-SBC files stay until delete-everything; no action.
 
 ## Cut list (first to go)
 

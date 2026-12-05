@@ -1,7 +1,7 @@
 ---
 id: T-025
 title: Bound every request in the upload-limits test and confirm the parse time limit under load
-status: IN_REVIEW
+status: DONE
 complexity: low
 risk: medium
 agent: sde1-implementer
