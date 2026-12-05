@@ -163,9 +163,13 @@ class PackagedJarExtractionIT {
             status -> status.equals("done") || status.equals("failed"));
   }
 
-  /** Two pages, each with a line of more than 50 characters, so no page needs OCR. */
+  /**
+   * Two pages, each with a line of more than 50 characters, so no page needs OCR, starting with two
+   * of the three required SBC headings, so the child does not refuse it as {@code not_an_sbc}.
+   */
   private static byte[] textPdf() throws IOException {
     try (PDDocument document = new PDDocument()) {
+      List<String> headings = List.of("Important Questions", "About these Coverage Examples:");
       for (int page = 1; page <= 2; page++) {
         PDPage pdfPage = new PDPage();
         document.addPage(pdfPage);
@@ -173,7 +177,12 @@ class PackagedJarExtractionIT {
           content.beginText();
           content.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 10);
           content.newLineAtOffset(72, 700);
-          content.showText("Synthetic packaged jar check page " + page + " " + UUID.randomUUID());
+          content.showText(
+              headings.get(page - 1)
+                  + " synthetic packaged jar check page "
+                  + page
+                  + " "
+                  + UUID.randomUUID());
           content.endText();
         }
       }
