@@ -1,7 +1,7 @@
 ---
 id: T-027
 title: Tag each extracted line with its SBC section and refuse documents that are not SBCs
-status: IN_PROGRESS
+status: IN_REVIEW
 complexity: high
 risk: medium
 agent: sde2-implementer
