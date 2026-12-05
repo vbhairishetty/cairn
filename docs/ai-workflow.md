@@ -700,5 +700,5 @@ rewritten except to correct a factual error.
 - CI: passed first time (build 3 min 20 s; the full local build now takes 10 to 20 minutes).
 - Director decisions: push once security passes; T-025 to measure the upload time limit, which
   timed out in three local full builds under load during this task.
-- Interview note: "Security hid oversized images in thirteen places a PDF can hold them and
-  proved, with a 64 MB process, that none was ever decoded."
+- Interview note: "Security hid oversized images in nine places a PDF can hold them, and probed
+  four more, and showed with a 64 MB process that none was decoded."
