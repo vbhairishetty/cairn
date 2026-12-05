@@ -113,9 +113,15 @@ cards have input. Several choices here change public APIs or cross module lines:
   XObject, in a Type3 glyph, behind a soft mask or in a tiling pattern, and JPX, JBIG2 (with
   globals) and DCT streams whose headers claim huge sizes. Placements not in that list are not
   proven. It prints one token line (`needs_ocr` when the text averages under
-  50 characters a page, `encrypted_pdf`, `too_many_pages`) or 1 to 20,000 JSON lines of exactly
-  `page`, `section`, `row`, `col`, `text` and `bbox`, one per visual line, with section `other`
-  and column 0 for now.
+  50 characters a page, `encrypted_pdf`, `too_many_pages`, or `not_an_sbc`) or 1 to 20,000 JSON
+  lines of exactly `page`, `section`, `row`, `col`, `text` and `bbox`, one per visual line, with
+  column 0 for now.
+- Sections (T-027): the child tags each line with its SBC section by headings, in reading order
+  (`SectionLocator`, pure and linear). It prints `not_an_sbc` and no cells when fewer than 2 of
+  the 3 required headings are found: "Important Questions", "Common Medical Event" (detected
+  through the `Services You May Need` column header printed beside it, or the phrase at a line
+  start) and "Coverage Examples". The scan check runs first, so a scanned brochure is still
+  `needs_ocr`. The parser maps the token to `not_an_sbc`, which is not retried.
 - Exit table: 0 is the output; 3 (out of memory) is `decompression_limit`; 4 (the child's own
   deadline) and the parent's time limit are `parse_timeout`; 5 (unreadable PDF), any other exit,
   the output cap, a reader failure and any grammar or cap violation are one

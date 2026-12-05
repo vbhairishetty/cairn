@@ -99,7 +99,7 @@ The Summary of Benefits and Coverage (SBC) is federally required to follow one o
 | Dental and vision are separate | Dental plans have no federal summary format | Free-text extraction with low confidence, so every value goes to the review screen; if this is cut, the user types the values in by hand |
 | International and OPT plan brochures | Often not ACA compliant, with policy maximums and pre-existing waiting periods ([International Student Insurance](https://www.internationalstudentinsurance.com/blog/?p=4706)) | The red-flag scanner looks for these specific terms and warns (stretch goal) |
 | Scanned PDFs | A page image with no text layer | Not supported in v1: if the PDF averages fewer than 50 text characters per page, the job fails with error code `needs_ocr` and the UI says why |
-| Not an SBC | A brochure uploaded as `sbc` | If the locator finds fewer than 2 of the 3 required SBC headings ("Important Questions", "Common Medical Event", "Coverage Examples"), the job fails with `not_an_sbc` |
+| Not an SBC | A brochure uploaded as `sbc` | If the locator finds fewer than 2 of the 3 required SBC headings ("Important Questions", "Common Medical Event", "Coverage Examples"), the job fails with `not_an_sbc`. The "Common Medical Event" heading is detected through the `Services You May Need` column header printed beside it, because position-sorted text splits the heading differently in every layout |
 | Rules change over time | The F-1 marketplace subsidy rule changes on Jan 1, 2027 | Rules are stored as data with effective dates and sources, never hard-coded |
 | Users guess their usage | "Maybe 3 doctor visits?" | Cairn shows low, expected and high scenarios instead of one false-precise number |
 
