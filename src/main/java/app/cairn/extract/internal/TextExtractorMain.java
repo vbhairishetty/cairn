@@ -6,6 +6,7 @@ import java.io.PrintStream;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,9 +24,10 @@ import tools.jackson.databind.json.JsonMapper;
  * IsolatedTextExtractor} with fixed arguments: the generated file path, the page limit and the time
  * limit in milliseconds.
  *
- * <p>Output is exactly one token line ({@code needs_ocr}, {@code encrypted_pdf} or {@code
- * too_many_pages}) or 1 or more JSON cell lines, then exit 0. A file PDFBox cannot read, or a line
- * over 2,000 characters, exits 5 with no output. Out of memory exits 3 through {@code
+ * <p>Output is exactly one token line ({@code needs_ocr}, {@code encrypted_pdf}, {@code
+ * too_many_pages} or {@code not_an_sbc}) or 1 or more JSON cell lines, each tagged with its SBC
+ * section by {@link SectionLocator}, then exit 0. A file PDFBox cannot read, or a line over 2,000
+ * characters, exits 5 with no output. Out of memory exits 3 through {@code
  * -XX:+ExitOnOutOfMemoryError}; the child's own deadline exits 4. Everything PDFBox or a logger
  * would print is dropped, since it can quote document bytes. Images are never decoded.
  */
@@ -95,8 +97,9 @@ public final class TextExtractorMain {
 
   /**
    * Opens the file and returns what the child prints. The cells are all collected before anything
-   * is printed, so a scanned PDF prints only {@code needs_ocr}. Package-private so tests can run it
-   * in-process.
+   * is printed, so a scanned PDF prints only {@code needs_ocr} and a document with fewer than 2 of
+   * the 3 required SBC headings only {@code not_an_sbc}; the scan check runs first. Package-private
+   * so tests can run it in-process.
    */
   static Result run(Path file, int maxPages) {
     try {
@@ -144,7 +147,27 @@ public final class TextExtractorMain {
     if (characters < (long) MIN_CHARACTERS_PER_PAGE * pages) {
       return token("needs_ocr");
     }
-    return new Result(0, cells.stream().map(TextExtractorMain::json).toList());
+    SectionLocator.Result located =
+        SectionLocator.locate(
+            cells.stream().map(cell -> new SectionLocator.Line(cell.page(), cell.text())).toList());
+    if (!located.isSbc()) {
+      return token("not_an_sbc");
+    }
+    List<String> lines = new ArrayList<>(cells.size());
+    for (int i = 0; i < cells.size(); i++) {
+      ExtractedCell cell = cells.get(i);
+      // Only the section changes; page, row, column and text stay as the stripper found them.
+      lines.add(
+          json(
+              new ExtractedCell(
+                  cell.page(),
+                  located.sections().get(i),
+                  cell.row(),
+                  cell.col(),
+                  cell.text(),
+                  cell.bbox())));
+    }
+    return new Result(0, lines);
   }
 
   private static String json(ExtractedCell cell) {

@@ -124,7 +124,7 @@ build. The full design is in [docs/designs/cairn.md](docs/designs/cairn.md).
 | CMS coverage-example claim data | Done |
 | Background job queue and worker | Done |
 | PDF upload with limits and dedupe | Done |
-| Extraction, normalization and validation | Next |
+| Extraction, normalization and validation | In progress |
 | Cost engine and plan comparison | Planned |
 | Free-benefits checklist and reminders | Planned |
 | What changed since last year | Planned |

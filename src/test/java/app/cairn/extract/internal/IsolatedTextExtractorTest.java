@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
+import app.cairn.extract.internal.ExtractTestPdfs.Page;
+import app.cairn.extract.internal.ExtractTestPdfs.Text;
 import app.cairn.extract.internal.IsolatedTextExtractor.OutputReader;
 import app.cairn.jobs.JobErrorCode;
 import java.io.BufferedReader;
@@ -215,13 +217,18 @@ class IsolatedTextExtractorTest {
    */
   @Test
   void aPdfThatMakesPdfboxLogStillGivesCellsBecauseTheChildIsSilenced() {
-    byte[] pdf = ExtractTestPdfs.withBrokenXrefOffset(ExtractTestPdfs.textPages(1));
+    byte[] pdf =
+        ExtractTestPdfs.withBrokenXrefOffset(
+            ExtractTestPdfs.pdf(
+                Page.letter(new Text(20, 700, 8, "A".repeat(60))), ExtractTestPdfs.headingsPage()));
 
     ExtractionResult result =
         extractor(TextExtractorMain.class.getName(), LIMIT)
             .extract(UUID.randomUUID(), new ByteArrayInputStream(pdf));
 
-    assertThat(texts(result)).containsExactly("A".repeat(60));
+    assertThat(texts(result))
+        .containsExactly(
+            "A".repeat(60), ExtractTestPdfs.HEADINGS.get(0), ExtractTestPdfs.HEADINGS.get(1));
   }
 
   /**
@@ -248,7 +255,8 @@ class IsolatedTextExtractorTest {
         extractor.extract(
             UUID.randomUUID(), new ByteArrayInputStream(ExtractTestPdfs.nonEmbeddedTrueType(line)));
 
-    assertThat(texts(result)).containsExactly(line);
+    assertThat(texts(result))
+        .containsExactly(line, ExtractTestPdfs.HEADINGS.get(0), ExtractTestPdfs.HEADINGS.get(1));
     assertThat(workDir().resolve(".pdfbox.cache")).isRegularFile();
     assertThat(home).isEmptyDirectory();
   }
@@ -265,7 +273,8 @@ class IsolatedTextExtractorTest {
   @CsvSource({
     "needs_ocr, NEEDS_OCR",
     "encrypted_pdf, ENCRYPTED_PDF",
-    "too_many_pages, TOO_MANY_PAGES"
+    "too_many_pages, TOO_MANY_PAGES",
+    "not_an_sbc, NOT_AN_SBC"
   })
   void exit0WithATokenIsThatRefusal(String token, JobErrorCode code) {
     assertThat(run(SCRIPTED, LIMIT, "out " + token)).isEqualTo(new ExtractionResult.Refused(code));

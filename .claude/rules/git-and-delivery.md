@@ -17,7 +17,12 @@
 - Commits carry only the director's name and email from the local git config.
 - Never add `Co-Authored-By`, "Generated with", "Claude", or any AI credit line. A PreToolUse
   hook blocks commits that contain them.
-- Small, focused commits. Formatting-only changes go in their own commit.
+- One commit per pull request, so a change can be reverted with a single `git revert`
+  (director, 2026-12-05). Before a branch's first push, squash its local commits into one.
+  Fixes from review rounds after the push are added as new commits (never force-push); the
+  squash merge folds them into one commit on `main`.
+- The repository allows squash merges only; the pull request title becomes the commit title on
+  `main`, so it follows the commit convention above.
 
 ## Pull requests
 

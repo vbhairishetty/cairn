@@ -15,7 +15,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
-/** Criteria 7 and 8: the strict grammar of the child's output. */
+/** Criteria 7 and 8 (T-019) and 6 (T-027): the strict grammar of the child's output. */
 class ExtractorOutputParserTest {
 
   private static final int MAX_PAGES = 50;
@@ -92,7 +92,8 @@ class ExtractorOutputParserTest {
   @CsvSource({
     "needs_ocr, NEEDS_OCR",
     "encrypted_pdf, ENCRYPTED_PDF",
-    "too_many_pages, TOO_MANY_PAGES"
+    "too_many_pages, TOO_MANY_PAGES",
+    "not_an_sbc, NOT_AN_SBC"
   })
   void aTokenLineAloneIsARefusal(String token, JobErrorCode code) {
     assertThat(parse(token + "\n")).isEqualTo(new ExtractionResult.Refused(code));
@@ -111,7 +112,9 @@ class ExtractorOutputParserTest {
         broken("token followed by a cell", "needs_ocr\n" + valid),
         broken("cell followed by a token", valid + "needs_ocr\n"),
         broken("token twice", "needs_ocr\nneeds_ocr\n"),
-        broken("unknown token", "not_an_sbc\n"),
+        broken("unknown token", "not_a_token\n"),
+        broken("not_an_sbc followed by a cell", "not_an_sbc\n" + valid),
+        broken("not_an_sbc twice", "not_an_sbc\nnot_an_sbc\n"),
         broken("token in another case", "Needs_ocr\n"),
         broken("token with a space", "needs_ocr \n"),
         broken("not an object: array", "[1]\n"),
