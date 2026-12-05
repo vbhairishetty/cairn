@@ -26,6 +26,7 @@ import java.util.Arrays;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.LockSupport;
 import java.util.stream.Stream;
@@ -219,8 +220,8 @@ class UploadLimitsSecurityTest {
     long unrelatedStart = System.nanoTime();
     HttpResponse<String> unrelated = unrelatedGet();
     Duration unrelatedTook = Duration.ofNanos(System.nanoTime() - unrelatedStart);
-    HttpResponse<String> firstResponse = first.get(75, TimeUnit.SECONDS);
-    HttpResponse<String> secondResponse = second.get(75, TimeUnit.SECONDS);
+    HttpResponse<String> firstResponse = answer(first, "first upload");
+    HttpResponse<String> secondResponse = answer(second, "second upload");
     Duration bothTook = Duration.ofNanos(System.nanoTime() - start);
     long heapGrowth = heap.stop();
 
@@ -251,7 +252,7 @@ class UploadLimitsSecurityTest {
     long unrelatedStart = System.nanoTime();
     HttpResponse<String> unrelated = unrelatedGet();
     Duration unrelatedTook = Duration.ofNanos(System.nanoTime() - unrelatedStart);
-    HttpResponse<String> response = upload.get(75, TimeUnit.SECONDS);
+    HttpResponse<String> response = answer(upload, "upload");
     long heapGrowth = heap.stop();
 
     assertProblem(response, 422, "decompression_limit");
@@ -261,6 +262,16 @@ class UploadLimitsSecurityTest {
         .isLessThan(Duration.ofSeconds(1));
     assertThat(heapGrowth).isLessThan(512L * 1024 * 1024);
     assertNothingKept(data);
+  }
+
+  /** Waits a little longer than the request's own timeout, so that one names the stall first. */
+  private static HttpResponse<String> answer(
+      CompletableFuture<HttpResponse<String>> future, String name) throws Exception {
+    try {
+      return future.get(75, TimeUnit.SECONDS);
+    } catch (TimeoutException e) {
+      throw new AssertionError("request '" + name + "' did not answer within 75 s", e);
+    }
   }
 
   private HttpResponse<String> unrelatedGet() throws IOException, InterruptedException {

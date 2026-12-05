@@ -12,12 +12,14 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 class BoundedHttpTest {
 
   private static final HttpClient CLIENT = HttpClient.newHttpClient();
 
   @Test
+  @Timeout(10)
   void aRequestThatNeverAnswersFailsFastNamingTheRequest() throws Exception {
     CountDownLatch release = new CountDownLatch(1);
     HttpServer server =
@@ -34,7 +36,7 @@ class BoundedHttpTest {
         });
     server.start();
     try {
-      URI uri = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/stall");
+      URI uri = uri(server, "/stall");
       long start = System.nanoTime();
 
       assertThatThrownBy(
@@ -62,7 +64,7 @@ class BoundedHttpTest {
         });
     server.start();
     try {
-      URI uri = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/ok");
+      URI uri = uri(server, "/ok");
 
       HttpResponse<String> response =
           BoundedHttp.get(CLIENT, uri, "ok probe", Duration.ofSeconds(5));
@@ -71,5 +73,11 @@ class BoundedHttpTest {
     } finally {
       server.stop(0);
     }
+  }
+
+  private static URI uri(HttpServer server, String path) throws Exception {
+    InetSocketAddress address = server.getAddress();
+    return new URI(
+        "http", null, address.getAddress().getHostAddress(), address.getPort(), path, null, null);
   }
 }
