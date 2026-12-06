@@ -22,10 +22,10 @@ rewritten except to correct a factual error.
 
 | Measure | Count |
 | --- | --- |
-| Tasks merged | 26 |
-| Review rounds (total) | 72 |
-| Reviewer findings (High / Medium / Low) | 6 / 56 / 188 |
-| Security findings (High / Medium / Low) | 2 / 20 / 111 |
+| Tasks merged | 27 |
+| Review rounds (total) | 73 |
+| Reviewer findings (High / Medium / Low) | 6 / 56 / 191 |
+| Security findings (High / Medium / Low) | 2 / 20 / 114 |
 | Agent outputs rejected by the orchestrator | 1 |
 | CI failures after local gates passed | 5 |
 
@@ -763,3 +763,23 @@ rewritten except to correct a factual error.
   decision (a); one commit per PR and squash-only merges.
 - Interview note: "Position-sorted extraction interleaves table headers differently in every
   insurer's PDF, so the section finder keys on the one column header all three always print."
+
+### T-032: Create an extraction job only for SBC uploads (2026-12-05)
+- Pull request: https://github.com/vbhairishetty/cairn/pull/39 (also closed T-025 to T-027)
+- Implementer: sde1-implementer (Opus); rounds: 1. Ran in its own worktree beside the T-029 and
+  T-028 card drafting.
+- Most important finding (orchestrator): the implementer's 21 skipped integration tests were the
+  fixture tests, skipped because the worktree had not fetched the SBC PDFs; the orchestrator's
+  gate run fetched them first and ran all 148.
+- Reviewer findings: 0 High, 0 Medium, 3 Low (four mutants, including dropping the JSON null,
+  all caught). Two Lows were older design text (section 4 pipeline and the section 7 row) still
+  saying every upload gets a job; fixed with director-approved wording.
+- Security findings: 0 High, 0 Medium, 3 Low (logged in TASKS.md: limit tests for other kinds,
+  re-extract must refuse non-SBCs, old failed jobs stay until delete-everything).
+- Rejected: nothing.
+- CI: passed first time on the pull request. The post-merge run on `main` failed once before
+  compiling (Maven Central returned 429 Too Many Requests for a plugin); a re-run of the failed
+  job passed. Not counted as a CI failure after local gates.
+- Director decisions: approve the card; push with the two wording fixes.
+- Interview note: "A one-line change still left the design contradicting itself in two other
+  places; grep the whole design for the old behavior, not just the row the card names."

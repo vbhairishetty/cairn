@@ -1,7 +1,7 @@
 ---
 id: T-032
 title: Create an extraction job only for SBC uploads
-status: IN_REVIEW
+status: DONE
 complexity: low
 risk: medium
 agent: sde1-implementer
