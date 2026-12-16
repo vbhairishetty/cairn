@@ -156,11 +156,11 @@ Each module keeps its data in its own Postgres schema and reaches other modules 
 
 **Re-running extraction** (after a parser fix, `POST /api/v1/documents/{id}/reextract`) re-queues the document's existing job (attempts reset to 0). The new run replaces that document's `raw_cell` rows and its plan in one transaction; `raw_cell` rows are never updated, only replaced as a set. The user's confirmations and corrections are kept by key (service, network, or limit kind, tier and network). One is re-applied automatically when the new cell's text equals the old one. Otherwise it becomes a review item that shows the old correction next to the new text.
 
-**Shared types.** `common` holds the value types several modules use: `Money`, `SourceRef`, `Service` (the SBC service rows, section 5), `Network`, `LimitTier` and `CoverageTier`. `SourceRef` has four kinds: `document_cell` (a `raw_cell` id), `user_entered` (the field and when it was entered), `assumption` (a price assumption and its source), and `computed` (the breakdown lines it was built from). `validate` exposes the validated plan as `ValidatedPlan` (limits, cost rules, premiums and coverage examples, each with a `SourceRef`), built from `normalize` data. The engine reads only that. `engine` exposes `UsageProfile`, `PriceAssumptions` and `Estimate`. `jobs` exposes `JobQueue`, `JobHandler` (`type()` and `handle(UUID documentId) -> JobOutcome`) and `JobOutcome` (succeeded, or failed with a `JobErrorCode`); see ADR 0003.
+**Shared types.** `common` holds the value types several modules use: `Money`, `SourceRef`, `Service` (the SBC service rows, section 5), `Network`, `LimitTier`, `CoverageTier`, `LimitKind`, `PlanKind` and `CoverageScenario`. `SourceRef` has four kinds: `document_cell` (a `raw_cell` id), `user_entered` (the field and when it was entered), `assumption` (a price assumption and its source), and `computed` (the breakdown lines it was built from). `validate` exposes the validated plan as `ValidatedPlan` (limits, cost rules, premiums, coverage examples and the deductible treatment, each with a `SourceRef`), built from `normalize` data. The engine reads only that. `engine` exposes `UsageProfile`, `PriceAssumptions` and `Estimate`. `jobs` exposes `JobQueue`, `JobHandler` (`type()` and `handle(UUID documentId) -> JobOutcome`) and `JobOutcome` (succeeded, or failed with a `JobErrorCode`); see ADR 0003.
 
 | Module (Java package `app.cairn.<module>`) | Job | Key technique you will learn |
 | --- | --- | --- |
-| `common` | Shared value types (`Money`, `SourceRef`, `Service`, `Network`, `LimitTier`, `CoverageTier`) | Immutable records, no Spring and no database |
+| `common` | Shared value types (`Money`, `SourceRef`, `Service`, `Network`, `LimitTier`, `CoverageTier`, `LimitKind`, `PlanKind`, `CoverageScenario`) | Immutable records, no Spring and no database |
 | `documents` | Upload, store and fingerprint PDFs | Multipart upload, SHA-256 dedupe, file storage behind an interface |
 | `jobs` | Runs extraction in the background | Postgres queue with `FOR UPDATE SKIP LOCKED`, retries with backoff, leases, job status the UI can poll |
 | `extract` | Finds SBC sections and pulls table cells | PDFBox text extraction, Tabula table detection, header stitching across pages |
@@ -324,15 +324,20 @@ The engine is a pure function: plan rules, a usage scenario, a coverage tier and
 ```
 premiums   = premium_per_paycheck * paychecks_per_year
 limits     = the individual limits for tier "self", the family limits for any other tier
-ded_left   = limits.deductible(network)          # 0 if none
-oop_left   = limits.oop_max(network)             # "no maximum" if unlimited or absent
-counted    = 0                                    # counts toward the out-of-pocket maximum
+ded_left    = limits.deductible(network)          # 0 if none
+oop_left    = limits.oop_max(network)             # "no maximum" if unlimited or absent
+rx_ded_left = limits.rx_deductible(network)       # absent: pharmacy services use ded_left
+rx_oop_left = limits.rx_oop_max(network)          # absent: pharmacy services use oop_left
+                                                  # each looked up for the exact tier and network
+counted     = 0                                   # counts toward an out-of-pocket maximum
 not_counted = 0                                   # "not covered": never capped
 
 for each event, in order:     # scenarios: the Service enum order of section 5, then count
                                # reconciliation: date of service; same-date lines keep CMS guide order
     price = event.price          # the price assumption, or the CMS claim amount in reconciliation
     rule  = plan.rule(event.service, network)
+    ded   = rx_ded_left if event.service is pharmacy and rx_ded_left is present else ded_left
+    oop   = rx_oop_left if event.service is pharmacy and rx_oop_left is present else oop_left
     if service is preventive and network is in_network or preferred: share = 0      # step 1, wins over a missing rule
     else if rule is missing: record the service as "no rule", skip the event, mark the estimate incomplete
     else switch rule.type:
@@ -347,12 +352,18 @@ for each event, in order:     # scenarios: the Service enum order of section 5, 
             if not rule.deductible_applies: share = rate * price
             else: share = deductible_part(price) + rate * rest                    # steps 3, 4
         copay_plus_coinsurance:
-            base  = deductible_part(price) if rule.deductible_applies else 0; rest = price - base
-            share = base + min(copay, rest) + rate * max(rest - copay, 0)
+            if plan.copays_exempt_from_deductible and rule.deductible_applies:
+                copay_part = min(copay, price)                                    # step 2
+                base = deductible_part(price - copay_part); rest = price - copay_part - base
+                share = copay_part + base + rate * rest                           # steps 3, 4
+            else:
+                base  = deductible_part(price) if rule.deductible_applies else 0; rest = price - base
+                share = base + min(copay, rest) + rate * max(rest - copay, 0)
     share = round_half_up_to_cents(share)
-    share = min(share, oop_left); oop_left -= share; counted += share             # step 5
+    share = min(share, oop); oop -= share; counted += share                       # step 5
 
-deductible_part(price): part = min(price, ded_left); ded_left -= part; rest = price - part; return part
+deductible_part(price): part = min(price, ded); ded -= part; rest = price - part; return part
+                        # ded and oop name the selected counter: subtracting reduces that one only
 
 total = premiums + counted + not_counted - employer_hsa_contribution   # may be negative
 ```
@@ -372,6 +383,10 @@ The hand-calculated cases and the golden tests use the same event order. A negat
 
 Only the deductible part of a payment reduces the deductible; copays and coinsurance do not. The employer HSA contribution is subtracted in every scenario of a plan that has one (the user enters 0 for plans without an HSA). If `premium_per_paycheck` or `paychecks_per_year` is missing, the plan cannot be compared and the UI asks for them.
 
+**Pharmacy limits.** The four drug services use the plan's separate pharmacy deductible when it prints one for the tier and network, and the medical deductible otherwise; the same holds, independently, for the out-of-pocket maximum. A payment reduces only the deductible and only the maximum it was counted against. A separate pharmacy maximum of "no maximum" means drug payments are not capped and do not count toward the medical maximum.
+
+**Copays exempt from the deductible.** When the plan says copays do not apply to the deductible, a "copay plus coinsurance" service charges the copay first, and the deductible and coinsurance apply only to the rest of the price. Bare copays already arrive with `deductible_applies = false` from the parser, and the engine does not apply the plan fact to them again. On such a plan, a "copay plus coinsurance" cell that says "after deductible" is still treated as exempt (known limit: the rule type has one deductible flag).
+
 **Scenarios shown for every plan**
 
 | Scenario | Usage |
@@ -379,9 +394,9 @@ Only the deductible part of a payment reduces the deductible; copays and coinsur
 | Low | Half of each expected count, rounded down |
 | Expected | The user's answers (`UsageProfile`) |
 | High | Twice each expected count, plus one emergency room visit (`er_facility` and `er_physician`) |
-| Worst case | Not simulated: premiums plus the in-network out-of-pocket maximum, minus the HSA contribution. If the plan states no in-network maximum (`unlimited`), there is no worst-case number; Cairn shows "no maximum" instead. "Not covered" services and out-of-network care can cost more, and Cairn says so plainly |
+| Worst case | Not simulated: premiums plus the in-network out-of-pocket maximum, plus the separate in-network pharmacy maximum when the plan prints one, minus the HSA contribution. If either maximum is `unlimited`, there is no worst-case number; Cairn shows "no maximum" instead. "Not covered" services and out-of-network care can cost more, and Cairn says so plainly |
 
-**Known simplifications in v1, shown in the UI:** embedded family deductibles (the family aggregate is used), visit caps and other limitation notes (shown but not applied), drug costs beyond the four SBC drug rows, copays that count toward the deductible on some plans, and network-specific prices. Typical service prices are labeled estimates the user can edit.
+**Known simplifications in v1, shown in the UI:** embedded family deductibles (the family aggregate is used), visit caps and other limitation notes (shown but not applied), drug costs beyond the four SBC drug rows, drug costs a plan says do not count toward the out-of-pocket maximum (Cairn counts them), copays that count toward the deductible on some plans, and network-specific prices. Typical service prices are labeled estimates the user can edit.
 
 **Coverage-example reconciliation.** SBC coverage examples are computed from standard claims that CMS publishes for each scenario: one line per item or service, with its date, category and allowed amount (research in `docs/research/cms-coverage-examples.md`). Cairn stores those claims as rule data (`coverage_example_claim`), maps each CMS category to an SBC service row (`coverage_example_category`), and rounds each allowed amount to cents (half up) when it loads them. For each plan and scenario, the engine runs the claims in date-of-service order, with the plan's in-network rules and coverage tier "self", and leaves out premiums and the HSA contribution. The `Estimate` breakdown records each line's share in the SBC's four printed fields: "Deductibles" (what the patient paid toward the deductible), "Copayments", "Coinsurance" and "Limits or exclusions" (not-covered amounts). CMS reports copays that count toward the deductible under "Deductibles". v1 does not model such copays (a known simplification above), so a plan whose copays count toward its deductible cannot match. It is escalated as a `mismatch` with that cause, never adjusted.
 
@@ -389,6 +404,7 @@ Then CMS's display rules apply:
 - Each field rounds half up: amounts of $100 or more to the nearest $100, amounts under $100 to the nearest $10. CMS's own example, a $1,750 deductible shown as $1,800 before the cap, implies half up.
 - The rounded deductible is capped at the plan's self-only deductible.
 - The rounded deductibles, copayments and coinsurance add up to `cost_sharing_sum`; its printed value is the sum of the three printed fields, capped at the same limit (an SBC may print its fields uncapped). If Cairn's sum exceeds the self-only out-of-pocket limit, the limit is used instead. CMS gives no rule for adjusting the separate fields then, so in that case the three field rows are stored as `not_compared`. `cost_sharing_sum` is compared in every case.
+- Drug lines use the plan's self-only pharmacy limits when it prints them.
 - The total the patient pays is that capped sum plus the rounded limits or exclusions.
 
 Each field, `cost_sharing_sum` and the total are compared with the SBC's values, one `reconciliation` row each. The scenario is a `match` when every compared row is equal.
@@ -400,7 +416,7 @@ A printed field is a `near_match` when its printed value is under $100 and the s
 | Check | What it proves | Tool |
 | --- | --- | --- |
 | Unit tests per step | Each of the 6 steps above behaves exactly as written, including an event that spans the deductible | JUnit 5 + AssertJ |
-| Property-based tests | Invariants hold for thousands of random plans: in-network cost (excluding "not covered") never exceeds premiums plus the maximum, more usage never costs less, in-network preventive care is always $0, results are deterministic, scenario order low ≤ expected ≤ high | JUnit `@ParameterizedTest` with a fixed-seed generator (ADR 0006) |
+| Property-based tests | Invariants hold for thousands of random plans: in-network cost (excluding "not covered") never exceeds premiums plus the maximums, more usage never costs less, in-network preventive care is always $0, results are deterministic, scenario order low ≤ expected ≤ high | JUnit `@ParameterizedTest` with a fixed-seed generator (ADR 0006) |
 | Coverage-example reconciliation | Running the SBC's own example scenarios reproduces every amount the insurer printed, after CMS rounding and caps (section 6) | Golden-file tests on real SBCs |
 | Hand-calculated cases | Three plans worked out on paper by you, committed as expected results | JUnit 5 |
 

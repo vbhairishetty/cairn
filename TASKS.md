@@ -35,7 +35,9 @@ cards (DRAFT to READY) in `/plan-day`.
 | T-025 | Bound every request in the upload-limits test and confirm the parse time limit under load | sde1-implementer | DONE (PR #36) | - |
 | T-026 | Parse cost-sharing cell text into typed rules | sde2-implementer | DONE (PR #37) | - |
 | T-027 | Tag each extracted line with its SBC section and refuse non-SBCs | sde2-implementer | DONE (PR #38) | - |
-| T-032 | Create an extraction job only for SBC uploads | sde1-implementer | IN_REVIEW (PR #39) | - |
+| T-032 | Create an extraction job only for SBC uploads | sde1-implementer | DONE (PR #39) | - |
+| T-029 | Shared plan types and the validated plan the engine reads (D2a) | sde2-implementer | IN_PROGRESS | - |
+| T-028a | Collect table shapes in the extraction child; allow table cells | sde2-implementer | IN_PROGRESS | - |
 
 ## Day 2 onward
 
