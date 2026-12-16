@@ -74,7 +74,7 @@ Items marked *(director check)* are confirmed by the director, not by an automat
 - [ ] SBCs from at least 3 different insurers extract correctly: for each golden fixture, every field in its hand-checked golden JSON (limits, cost rules for every service row and network, coverage-example totals) matches exactly. Golden fixtures are chosen or the grammar is extended so that every row used by a coverage example parses; a golden fixture has no review items on those rows. For v0.1.0 the managing-diabetes example is a documented gap: no golden SBC prints its prescription rows in a supported form, so that example may be `unmappable` until the multi-part cell card (T-024) lands (director, 2026-12-02 and 2026-12-03).
 - [ ] For every golden SBC, each of its coverage examples simulated by Cairn, after CMS's rounding and caps, matches every printed amount, with status `match`. A `near_match` passes only when its cause is a documented CMS rounding edge (section 6). An `unmappable` or `mismatch` result on a golden SBC fails this item; it is fixed, never waived.
 - [ ] Every money value in the API and dashboard carries a `SourceRef` (section 4): a document cell (page and text), a value the user entered, a labeled price assumption with its source, or a computed value whose breakdown lines each carry one. An API test checks that every money value in a comparison response has a non-empty `SourceRef`.
-- [ ] The diff of two years of the same plan (a public pair, or a synthetic second year) lists every changed rule with the right change category (section 7).
+- [ ] ~~*(if not cut)* The diff of two years of the same plan (a public pair, or a synthetic second year) lists every changed rule with the right change category (section 7).~~ Moved to v0.1.1: the plan diff was cut from v0.1.0 on Dec 16, 2026 (section 13).
 - [ ] The OPT timeline test case (school plan ends 2027-06-30, employer plan starts 2027-09-01) reports 62 uninsured days and shows the 2027 subsidy rule with its primary source.
 - [ ] The `.ics` export parses with iCal4j in a test, and *(director check)* imports into Apple Calendar.
 - [ ] ~~*(if not cut)* The Rule Watcher opens an issue in a test run when an allowlisted fixture page changes.~~ Dropped: the Rule Watcher was cut on Dec 3, 2026 (section 13); rules keep their `verified_on` review flags.
@@ -677,6 +677,8 @@ Findings are rated High, Medium or Low as defined in `.claude/rules/security.md`
 
 **Revised Nov 30, 2026 (director decision):** the slip triggers for Days 3 and 4 had fired, so cut-list items 1 to 3 (Ask Cairn, the red-flag scanner, and dental and vision parsing, keeping manual entry) are cut, and v0.1.0 moves to Fri Dec 11, 2026. The remaining slip triggers re-arm against that date, and the orchestrator reports by the end of Thu Dec 3 if fewer than 2 cards a day are merging, so further cuts are decided early.
 
+**Revised Dec 16, 2026 (director decision):** v0.1.0 moves to Wed Dec 30, 2026, and cut-list item 6 ("What changed since last year?", the plan diff) moves to v0.1.1. About 20 cards remained at three high-risk review rounds each; the OPT and STEM OPT timeline stays in v0.1.0.
+
 *This section is the build plan for the director.* The day is about 10 hours: 6.5 on Cairn (standup, approvals and escalations), 2 on a separate Spring Boot course the director is following (the "Tutorial" column gives timestamps into that course; it is not part of Cairn), and 1.5 for the walkthrough and algorithm practice. The pipeline is built in order (upload, extract, normalize, compute, show), so something works end to end each day. Per-task order and dependencies live in `TASKS.md` and the task cards; this table is the day-level plan.
 
 **Daily rhythm**
@@ -743,13 +745,14 @@ The biggest risk is extraction quality across insurers on Day 3; the plan protec
 
 **Cut list, first to go.** Each cut names the "Done means" item or threat test it drops.
 
-Status (Dec 3, 2026): items 1 to 5 are cut (items 1 to 3 on Nov 30; items 4 and 5 on Dec 3, director, after the velocity check).
+Status (Dec 16, 2026): items 1 to 6 are cut (items 1 to 3 on Nov 30; items 4 and 5 on Dec 3, director, after the velocity check; item 6 on Dec 16, moved to v0.1.1).
 
 1. Ask Cairn (drops the prompt-injection threat test, which is marked "not shipped")
 2. Red-flag scanner (drops nothing in "Done means")
 3. Dental and vision parsing; keep manual entry (drops nothing in "Done means")
 4. Rule Watcher; keep `verified_on` review flags (drops "the Rule Watcher opens an issue" and the Rule Watcher threat test)
 5. The CLI's `timeline` command (drops nothing in "Done means")
+6. "What changed since last year?", the plan diff; moved to v0.1.1 (drops the "Done means" diff item)
 
 Already removed from v1: the Redis cache (ADR 0001). Email reminders are a stretch goal, not in v1.
 

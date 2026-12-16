@@ -326,6 +326,7 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
 3. Dental and vision parsing (keep manual entry)
 4. Rule Watcher (keep `verified_on` review flags)
 5. CLI `timeline` command
+6. Plan diff, "What changed since last year" (cut 2026-12-16, director; v0.1.1)
 
 Removed from v1 already: Redis cache (ADR 0001). Email reminders are a stretch goal.
 
