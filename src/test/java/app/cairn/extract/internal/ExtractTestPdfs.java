@@ -127,7 +127,8 @@ final class ExtractTestPdfs {
     JBIG2_WITH_GLOBALS,
     DCT_HUGE_FRAME,
     SOFT_MASK,
-    TILING_PATTERN
+    TILING_PATTERN,
+    STRING_SUBTYPE
   }
 
   /** {@link #imageBomb} with a Flate image XObject named {@code Im1} in the page resources. */
@@ -189,6 +190,12 @@ final class ExtractTestPdfs {
           pattern.setInt(COSName.Y_STEP, 100);
           resources.setItem(COSName.PATTERN, named("P1", pattern));
           appendContent(document, page, "q /Pattern cs /P1 scn 0 0 612 500 re f Q\n");
+        }
+        case STRING_SUBTYPE -> {
+          // /Subtype as a string, not a name, so a check that compares names misses it.
+          COSStream image = flateImage(document);
+          image.setString(COSName.SUBTYPE, "Image");
+          drawImage(document, page, resources, image);
         }
       }
       document.addPage(page);

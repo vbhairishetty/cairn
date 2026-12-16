@@ -2,6 +2,7 @@ package app.cairn.extract.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import app.cairn.jobs.JobErrorCode;
 import java.nio.charset.StandardCharsets;
@@ -61,6 +62,33 @@ class ExtractorOutputParserTest {
                         99,
                         "x",
                         new Bbox(0, 0, 10000, 10000)))));
+  }
+
+  @Test
+  void cellsMayShareARowWithIncreasingColumns() {
+    String output =
+        line(1, "services", 0, 0, "Event FAKE")
+            + line(1, "services", 0, 1, "Service FAKE")
+            + line(1, "services", 0, 3, "Cost FAKE")
+            + line(1, "services", 1, 0, "Next FAKE")
+            + line(2, "services", 0, 2, "Other page FAKE");
+
+    ExtractionResult result = parse(output);
+
+    assertThat(((ExtractionResult.Cells) result).cells())
+        .extracting(ExtractedCell::page, ExtractedCell::row, ExtractedCell::col)
+        .containsExactly(
+            tuple(1, 0, 0), tuple(1, 0, 1), tuple(1, 0, 3), tuple(1, 1, 0), tuple(2, 0, 2));
+  }
+
+  @Test
+  void rowsAreNumberedPerPageAcrossSections() {
+    String output =
+        line(1, "header", 0, 0, "Header FAKE")
+            + line(1, "important_questions", 1, 0, "Question FAKE")
+            + line(1, "services", 2, 1, "Service FAKE");
+
+    assertThat(((ExtractionResult.Cells) parse(output)).cells()).hasSize(3);
   }
 
   @ParameterizedTest
@@ -155,8 +183,18 @@ class ExtractorOutputParserTest {
         broken("col as a string", raw("1", "\"other\"", "0", "\"0\"", "\"x\"", BOX)),
         broken("duplicate position", line(1, "other", 0, 0, "x") + line(1, "other", 0, 0, "y")),
         broken(
-            "row repeated within a page",
-            line(1, "other", 0, 0, "x") + line(1, "other", 0, 1, "y")),
+            "col repeated within a row", line(1, "other", 0, 1, "x") + line(1, "other", 0, 1, "y")),
+        broken(
+            "col decreases within a row",
+            line(1, "other", 0, 1, "x") + line(1, "other", 0, 0, "y")),
+        broken(
+            "row decreases after a row of several cells",
+            line(1, "other", 1, 0, "x")
+                + line(1, "other", 1, 1, "y")
+                + line(1, "other", 0, 2, "z")),
+        broken(
+            "position repeated in another section",
+            line(1, "services", 0, 0, "x") + line(1, "other", 0, 0, "y")),
         broken("text empty", line(1, "other", 0, 0, "")),
         broken("text over 2,000 characters", line(1, "other", 0, 0, "a".repeat(2_001))),
         broken("text over the string length limit", line(1, "other", 0, 0, "a".repeat(8_001))),

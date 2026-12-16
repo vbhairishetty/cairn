@@ -7,9 +7,12 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.io.MemoryUsageSetting;
 import org.apache.pdfbox.io.RandomAccessReadBufferedFile;
@@ -29,7 +32,8 @@ import tools.jackson.databind.json.JsonMapper;
  * section by {@link SectionLocator}, then exit 0. A file PDFBox cannot read, or a line over 2,000
  * characters, exits 5 with no output. Out of memory exits 3 through {@code
  * -XX:+ExitOnOutOfMemoryError}; the child's own deadline exits 4. Everything PDFBox or a logger
- * would print is dropped, since it can quote document bytes. Images are never decoded.
+ * would print is dropped, since it can quote document bytes. Images are never decoded. Pages with
+ * services lines also go through {@link ShapeCollector}, whose result is not used yet.
  */
 public final class TextExtractorMain {
 
@@ -102,8 +106,13 @@ public final class TextExtractorMain {
    * so tests can run it in-process.
    */
   static Result run(Path file, int maxPages) {
+    return run(file, maxPages, ShapeCollector::collect);
+  }
+
+  /** As {@link #run(Path, int)}, with the shape collector replaceable by tests. */
+  static Result run(Path file, int maxPages, Function<PDPage, ShapeResult> shapes) {
     try {
-      return open(file, maxPages);
+      return open(file, maxPages, shapes);
     } catch (InvalidPasswordException e) {
       return token("encrypted_pdf");
     } catch (IOException | RuntimeException | StackOverflowError e) {
@@ -112,7 +121,8 @@ public final class TextExtractorMain {
     }
   }
 
-  private static Result open(Path file, int maxPages) throws IOException {
+  private static Result open(Path file, int maxPages, Function<PDPage, ShapeResult> shapes)
+      throws IOException {
     // The heap limit of this process bounds memory, so PDFBox keeps everything in memory.
     try (RandomAccessReadBufferedFile source = new RandomAccessReadBufferedFile(file.toFile());
         PDDocument document =
@@ -132,11 +142,12 @@ public final class TextExtractorMain {
       if (pages == 0) {
         return UNREADABLE;
       }
-      return cells(document, pages);
+      return cells(document, pages, shapes);
     }
   }
 
-  private static Result cells(PDDocument document, int pages) throws IOException {
+  private static Result cells(PDDocument document, int pages, Function<PDPage, ShapeResult> shapes)
+      throws IOException {
     TextLineStripper stripper = new TextLineStripper();
     stripper.writeText(document, Writer.nullWriter());
     List<ExtractedCell> cells = stripper.cells();
@@ -153,6 +164,7 @@ public final class TextExtractorMain {
     if (!located.isSbc()) {
       return token("not_an_sbc");
     }
+    collectShapes(document, cells, located.sections(), shapes);
     List<String> lines = new ArrayList<>(cells.size());
     for (int i = 0; i < cells.size(); i++) {
       ExtractedCell cell = cells.get(i);
@@ -168,6 +180,28 @@ public final class TextExtractorMain {
                   cell.bbox())));
     }
     return new Result(0, lines);
+  }
+
+  // Shapes of each page with services lines, one page at a time. Nothing uses them yet (the table
+  // reader is T-028b); a page whose collection stops (too many, rotated, failed) keeps its lines.
+  private static void collectShapes(
+      PDDocument document,
+      List<ExtractedCell> cells,
+      List<CellSection> sections,
+      Function<PDPage, ShapeResult> shapes) {
+    Set<Integer> servicesPages = new HashSet<>();
+    for (int i = 0; i < cells.size(); i++) {
+      if (sections.get(i) == CellSection.SERVICES) {
+        servicesPages.add(cells.get(i).page());
+      }
+    }
+    int number = 0;
+    for (PDPage page : document.getPages()) {
+      number++;
+      if (servicesPages.contains(number)) {
+        ShapeResult unused = shapes.apply(page);
+      }
+    }
   }
 
   private static String json(ExtractedCell cell) {

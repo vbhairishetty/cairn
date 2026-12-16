@@ -107,15 +107,21 @@ cards have input. Several choices here change public APIs or cross module lines:
   `cairn.extract.parse-timeout` (30 seconds, 1 second to 2 minutes) while a named thread reads
   stdout up to `cairn.extract.max-output` (4 MB, 1 to 16 MB) plus one byte, then kills and waits
   for the child, closes and joins the reader, and deletes the copy, in that order.
-- The child uses only `PDFTextStripper` through one subclass (`TextLineStripper`) and never
-  renders or decodes images. A real child under a 64 MB heap returns the text beside a huge image
-  in each placement tested: a Flate image XObject, an inline Flate image, an image in a form
-  XObject, in a Type3 glyph, behind a soft mask or in a tiling pattern, and JPX, JBIG2 (with
-  globals) and DCT streams whose headers claim huge sizes. Placements not in that list are not
-  proven. It prints one token line (`needs_ocr` when the text averages under
+- The child uses two named PDFBox stream engines, `PDFTextStripper` through one subclass
+  (`TextLineStripper`) and `PDFGraphicsStreamEngine` through one subclass (`ShapeCollector`,
+  T-028a, which boxes filled and stroked paths on pages with services lines, under subpath,
+  point, operator and form-draw caps, and drops text-showing operators, so Type3 glyph outlines
+  are never collected), and never renders or decodes images. A real child under a 64 MB heap
+  returns the text beside a huge image in each placement tested: a Flate image XObject, an inline
+  Flate image, an image in a form XObject, in a Type3 glyph, behind a soft mask or in a tiling
+  pattern, an image whose `/Subtype` is a string, and JPX, JBIG2 (with globals) and DCT streams
+  whose headers claim huge sizes. The real child collects shapes only on services pages, so the
+  collector's proof is a test-only child (`ShapeCollectingMain`) with the same command and heap,
+  which runs the collector on every page of each placement and returns shapes. Placements not in
+  that list are not proven. It prints one token line (`needs_ocr` when the text averages under
   50 characters a page, `encrypted_pdf`, `too_many_pages`, or `not_an_sbc`) or 1 to 20,000 JSON
-  lines of exactly `page`, `section`, `row`, `col`, `text` and `bbox`, one per visual line, with
-  column 0 for now.
+  lines of exactly `page`, `section`, `row`, `col`, `text` and `bbox`, one per visual line with
+  column 0, except that services cells may be table cells, several to a row (T-028b).
 - Sections (T-027): the child tags each line with its SBC section by headings, in reading order
   (`SectionLocator`, pure and linear). It prints `not_an_sbc` and no cells when fewer than 2 of
   the 3 required headings are found: "Important Questions", "Common Medical Event" (detected
@@ -129,9 +135,9 @@ cards have input. Several choices here change public APIs or cross module lines:
 - `ExtractorOutputParser` is strict: UTF-8 with `REPORT`, 16 KB a line, Jackson with strict
   duplicate detection, no trailing tokens, no scalar coercion, string length 8,000 and nesting
   depth 2, and field checks matching `raw_cell` (text already collapsed, no control characters,
-  box numbers finite from 0 to 10,000, page never decreasing, row increasing within a page,
-  unique positions). The page bound is the page limit the child was given, since the grammar
-  carries no page count.
+  box numbers finite from 0 to 10,000, page never decreasing, (row, col) increasing within a
+  page, row first, and unique positions). The page bound is the page limit the child was given,
+  since the grammar carries no page count.
 - The work folder holds only generated work files and `.pdfbox.cache`. Startup refuses an
   existing folder with anything else in it (fixed message) instead of changing a shared folder's
   permissions. The startup cleaner deletes only names matching the generated pattern and keeps

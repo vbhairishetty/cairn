@@ -75,15 +75,20 @@ final class ExtractorOutputParser {
     Set<Position> seen = new HashSet<>();
     int lastPage = 0;
     int lastRow = -1;
+    int lastCol = -1;
     for (String line : lines) {
       ExtractedCell cell = cell(line, maxPages);
+      // Within a page, (row, col) strictly increases, row first; a row may hold several cells.
+      boolean samePage = cell.page() == lastPage;
       if (cell.page() < lastPage
-          || (cell.page() == lastPage && cell.row() <= lastRow)
+          || (samePage && cell.row() < lastRow)
+          || (samePage && cell.row() == lastRow && cell.col() <= lastCol)
           || !seen.add(new Position(cell.page(), cell.section(), cell.row(), cell.col()))) {
         throw new ExtractionFailedException();
       }
       lastPage = cell.page();
       lastRow = cell.row();
+      lastCol = cell.col();
       cells.add(cell);
     }
     return new ExtractionResult.Cells(cells);

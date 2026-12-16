@@ -19,20 +19,26 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 import javax.imageio.ImageIO;
+import org.apache.pdfbox.contentstream.PDFGraphicsStreamEngine;
 import org.apache.pdfbox.contentstream.PDFStreamEngine;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.Test;
 
 /**
- * Criterion 2 (TM-01): the child never renders or decodes an image. ArchUnit scans the compiled
- * classes of {@link TextExtractorMain} and every {@code extract.internal} class it reaches, and the
- * classpath is checked for JBIG2 and JPEG 2000 decoder plugins.
+ * Criterion 2 (TM-01) and T-028a criterion 5: the child never renders or decodes an image. ArchUnit
+ * scans the compiled classes of {@link TextExtractorMain} and every {@code extract.internal} class
+ * it reaches, and the classpath is checked for JBIG2 and JPEG 2000 decoder plugins. The only stream
+ * engines are {@link TextLineStripper} and {@link ShapeCollector}.
  */
 class ChildDoesNotRenderTest {
 
   private static final String PACKAGE = "app.cairn.extract.internal";
   private static final Set<String> ALLOWED_STREAM_ENGINES =
-      Set.of(PDFTextStripper.class.getName(), TextLineStripper.class.getName());
+      Set.of(
+          PDFTextStripper.class.getName(),
+          TextLineStripper.class.getName(),
+          PDFGraphicsStreamEngine.class.getName(),
+          ShapeCollector.class.getName());
   private static final Set<String> FORBIDDEN_CLASSES =
       Set.of(
           "org.apache.pdfbox.rendering.PDFRenderer",
@@ -45,23 +51,28 @@ class ChildDoesNotRenderTest {
   private static final JavaClasses CLASSES = new ClassFileImporter().importPackages(PACKAGE);
 
   @Test
-  void theChildReachesOnlyTheTextStripperAndItsOneSubclass() {
+  void theChildReachesOnlyTheTextStripperTheShapeCollectorAndTheirEngines() {
     Set<JavaClass> closure = closure(TextExtractorMain.class);
 
     assertThat(closure.stream().map(JavaClass::getName))
-        .contains(TextExtractorMain.class.getName(), TextLineStripper.class.getName());
+        .contains(
+            TextExtractorMain.class.getName(),
+            TextLineStripper.class.getName(),
+            ShapeCollector.class.getName());
     rule(closure).check(CLASSES);
   }
 
   @Test
-  void theOnlyStreamEngineInTheChildIsTheNamedSubclassOfTheTextStripper() {
+  void theOnlyStreamEnginesInTheChildAreTheTwoNamedSubclasses() {
     Set<JavaClass> closure = closure(TextExtractorMain.class);
 
     assertThat(closure)
         .filteredOn(javaClass -> javaClass.isAssignableTo(PDFStreamEngine.class))
         .extracting(JavaClass::getName)
-        .containsExactly(TextLineStripper.class.getName());
+        .containsExactlyInAnyOrder(
+            TextLineStripper.class.getName(), ShapeCollector.class.getName());
     assertThat(TextLineStripper.class.getSuperclass()).isEqualTo(PDFTextStripper.class);
+    assertThat(ShapeCollector.class.getSuperclass()).isEqualTo(PDFGraphicsStreamEngine.class);
   }
 
   /** The rule is not vacuous: the image-decoding negative control breaks it. */

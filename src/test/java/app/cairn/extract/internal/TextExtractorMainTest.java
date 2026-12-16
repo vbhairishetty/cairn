@@ -9,13 +9,16 @@ import app.cairn.extract.internal.ExtractTestPdfs.Text;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -369,6 +372,81 @@ class TextExtractorMainTest {
       })
   void cleaningReplacesControlsCollapsesWhitespaceAndTrims(String raw, String expected) {
     assertThat(TextExtractorMain.clean(raw)).isEqualTo(expected);
+  }
+
+  @Test
+  void shapesAreCollectedOnlyOnPagesWithServicesLines() throws IOException {
+    Path file = write(servicesPdf());
+    List<Integer> collected = new ArrayList<>();
+
+    TextExtractorMain.Result result =
+        TextExtractorMain.run(
+            file,
+            50,
+            page -> {
+              collected.add(Math.round(page.getMediaBox().getHeight()) - 792);
+              return new ShapeResult.Shapes(List.of());
+            });
+
+    assertThat(result.exitCode()).isZero();
+    assertThat(result.lines().stream().map(TextExtractorMainTest::position).toList())
+        .containsExactly(
+            "1 important_questions 0 0",
+            "1 important_questions 1 0",
+            "2 services 0 0",
+            "2 services 1 0",
+            "3 services 0 0",
+            "4 coverage_examples 0 0",
+            "4 coverage_examples 1 0");
+    assertThat(collected).containsExactly(2, 3);
+  }
+
+  @ParameterizedTest
+  @MethodSource("shapeResults")
+  void noShapeResultChangesTheOutput(ShapeResult shapes) throws IOException {
+    Path file = write(servicesPdf());
+    TextExtractorMain.Result expected =
+        TextExtractorMain.run(file, 50, page -> new ShapeResult.Shapes(List.of()));
+
+    TextExtractorMain.Result result = TextExtractorMain.run(file, 50, page -> shapes);
+
+    assertThat(result).isEqualTo(expected);
+    assertThat(result).isEqualTo(TextExtractorMain.run(file, 50));
+  }
+
+  static Stream<ShapeResult> shapeResults() {
+    return Stream.of(
+        new ShapeResult.Shapes(List.of(new PageShape(1, 2, 3, 4))),
+        new ShapeResult.Shapes(List.of()),
+        new ShapeResult.TooMany(),
+        new ShapeResult.Rotated(),
+        new ShapeResult.Failed());
+  }
+
+  // Four pages, told apart in the collector by media box height (792 plus the page number).
+  private static byte[] servicesPdf() {
+    return ExtractTestPdfs.pdf(
+        page(
+            1,
+            new Text(72, 700, 12, "Important Questions Answers Why This Matters: FAKE"),
+            new Text(72, 650, 12, "What is the overall deductible? FAKE-500 per person")),
+        page(
+            2,
+            new Text(72, 700, 12, "Common Medical Event Services You May Need FAKE"),
+            new Text(72, 650, 12, "Primary care visit to treat an injury FAKE-30 copay")),
+        page(3, new Text(72, 700, 12, "Specialist visit FAKE-50 copay after deductible")),
+        page(
+            4,
+            new Text(72, 700, 12, "About these Coverage Examples: FAKE"),
+            new Text(72, 650, 12, "Total Example Cost FAKE-12,700")));
+  }
+
+  private static Page page(int number, Text... texts) {
+    return new Page(new PDRectangle(612, 792 + number), null, 0, List.of(texts));
+  }
+
+  private Path write(byte[] pdf) throws IOException {
+    return Files.write(dir.resolve("extract-" + UUID.randomUUID() + ".part"), pdf);
   }
 
   private TextExtractorMain.Result run(byte[] pdf, int maxPages) throws IOException {
