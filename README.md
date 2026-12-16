@@ -7,7 +7,7 @@ plan, use the benefits you already pay for, and avoid gaps in coverage. It will 
 guidance for F-1 students moving to OPT and STEM OPT. It will run on your own machine, for one
 person, with no account and no login.
 
-> **Status:** in active development. v0.1.0 is planned for **Dec 11, 2026**. The features
+> **Status:** in active development. v0.1.0 is planned for **Dec 30, 2026**. The features
 > below are planned, not working yet. See [Progress](#progress) for what exists today.
 
 ## Why Cairn
@@ -127,13 +127,12 @@ build. The full design is in [docs/designs/cairn.md](docs/designs/cairn.md).
 | Extraction, normalization and validation | In progress |
 | Cost engine and plan comparison | Planned |
 | Free-benefits checklist and reminders | Planned |
-| What changed since last year | Planned |
 | OPT and STEM OPT timeline | Planned |
 | Dashboard, command line and Docker image | Planned |
 
 **After v0.1.0:** "Ask Cairn" (questions about your plan, answered only from your documents,
 with sources), a red-flag scanner for international student plans, dental and vision
-parsing, and a provider finder.
+parsing, a provider finder, and "What changed since last year" (in v0.1.1).
 
 ## Build from source
 
