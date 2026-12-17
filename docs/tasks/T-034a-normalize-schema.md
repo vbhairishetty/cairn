@@ -1,7 +1,7 @@
 ---
 id: T-034a
 title: Expose extracted cells to normalize and create the normalize plan tables
-status: IN_PROGRESS
+status: IN_REVIEW
 complexity: medium
 risk: medium
 agent: sde1-implementer
