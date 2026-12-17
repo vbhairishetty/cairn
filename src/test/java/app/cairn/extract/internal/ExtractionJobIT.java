@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import app.cairn.documents.DocumentStore;
 import app.cairn.documents.UploadTestData;
+import app.cairn.extract.CellSection;
 import app.cairn.jobs.JobErrorCode;
 import app.cairn.jobs.JobHandler;
 import app.cairn.jobs.JobQueue;

@@ -1,5 +1,6 @@
 package app.cairn.extract.internal;
 
+import app.cairn.extract.CellSection;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;

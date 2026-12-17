@@ -9,6 +9,7 @@ import app.cairn.documents.DocumentStore;
 import app.cairn.documents.StoreResult;
 import app.cairn.documents.StoredDocument;
 import app.cairn.documents.UploadLimits;
+import app.cairn.extract.CellSection;
 import app.cairn.jobs.JobErrorCode;
 import app.cairn.jobs.JobOutcome;
 import app.cairn.jobs.JobType;

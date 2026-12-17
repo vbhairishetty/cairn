@@ -1,5 +1,6 @@
 package app.cairn.extract.internal;
 
+import app.cairn.extract.CellSection;
 import java.util.List;
 import java.util.stream.IntStream;
 

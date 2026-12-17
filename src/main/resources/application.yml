@@ -35,10 +35,12 @@ spring:
       - documents
       - jobs
       - extract
+      - normalize
     locations:
       - classpath:db/migration/documents
       - classpath:db/migration/jobs
       - classpath:db/migration/extract
+      - classpath:db/migration/normalize
 
 server:
   # Local only by default (security rules). BindAddressCheck warns at startup when this is not a

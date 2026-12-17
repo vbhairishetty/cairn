@@ -1,9 +1,9 @@
-package app.cairn.extract.internal;
+package app.cairn.extract;
 
 import java.util.Locale;
 
 /** The SBC section a cell was found in, stored as {@code raw_cell.section}. */
-enum CellSection {
+public enum CellSection {
   HEADER,
   IMPORTANT_QUESTIONS,
   SERVICES,
@@ -12,7 +12,7 @@ enum CellSection {
   OTHER;
 
   /** Returns the value stored in the database. */
-  String code() {
+  public String code() {
     return name().toLowerCase(Locale.ROOT);
   }
 }

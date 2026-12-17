@@ -23,6 +23,9 @@ Cairn keeps as little of it as possible.
 - Uploaded PDFs are stored under generated names in the configured data directory.
 - `raw_cell` keeps text extracted from documents because provenance needs it. It is
   personal data and follows every rule in this file.
+- `normalize.plan` (insurer, plan name, premiums, HSA contribution) and
+  `normalize.cost_rule.limits_note` hold document text or values the user typed. They are personal
+  data and follow every rule in this file.
 - Text extraction copies the stored PDF to an owner-only `extract-<uuid>.part` file in the
   `extract` folder of the data directory for its child process, and deletes it on every path.
   A copy can outlive a killed application until the next start, which deletes leftovers before

@@ -1,14 +1,15 @@
 package app.cairn.extract.internal;
 
-import static app.cairn.extract.internal.CellSection.COVERAGE_EXAMPLES;
-import static app.cairn.extract.internal.CellSection.EXCLUDED_SERVICES;
-import static app.cairn.extract.internal.CellSection.HEADER;
-import static app.cairn.extract.internal.CellSection.IMPORTANT_QUESTIONS;
-import static app.cairn.extract.internal.CellSection.OTHER;
-import static app.cairn.extract.internal.CellSection.SERVICES;
+import static app.cairn.extract.CellSection.COVERAGE_EXAMPLES;
+import static app.cairn.extract.CellSection.EXCLUDED_SERVICES;
+import static app.cairn.extract.CellSection.HEADER;
+import static app.cairn.extract.CellSection.IMPORTANT_QUESTIONS;
+import static app.cairn.extract.CellSection.OTHER;
+import static app.cairn.extract.CellSection.SERVICES;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
+import app.cairn.extract.CellSection;
 import app.cairn.extract.internal.SectionLocator.Line;
 import java.time.Duration;
 import java.util.ArrayList;
