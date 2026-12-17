@@ -360,7 +360,9 @@ for each event, in order:     # scenarios: the Service enum order of section 5, 
                 base  = deductible_part(price) if rule.deductible_applies else 0; rest = price - base
                 share = base + min(copay, rest) + rate * max(rest - copay, 0)
     share = round_half_up_to_cents(share)
-    share = min(share, oop); oop -= share; counted += share                       # step 5
+    paid  = min(share, oop); oop -= paid; counted += paid                        # step 5
+    if paid < share: trim (share - paid) from the parts in reverse order of accrual
+    ded  += the deductible part trimmed                                          # R3a
 
 deductible_part(price): part = min(price, ded); ded -= part; rest = price - part; return part
                         # ded and oop name the selected counter: subtracting reduces that one only
@@ -368,7 +370,7 @@ deductible_part(price): part = min(price, ded); ded -= part; rest = price - part
 total = premiums + counted + not_counted - employer_hsa_contribution   # may be negative
 ```
 
-The hand-calculated cases and the golden tests use the same event order. A negative total (the HSA contribution is larger than all costs) is shown as is, labeled "net gain", and never clamped to zero. `preferred` counts as in-network for step 1 and is a separate network everywhere else; `UsageProfile` defaults to `in_network`.
+The hand-calculated cases and the golden tests use the same event order. A negative total (the HSA contribution is larger than all costs) is shown as is, labeled "net gain", and never clamped to zero. `preferred` counts as in-network for step 1 and is a separate network everywhere else; `UsageProfile` defaults to `in_network`. Usage counts are bounded to 0 to 1,000 per service and price assumptions to $0.00 to $99,999.99, so every sum fits `Money`.
 
 **Incomplete and unconfirmed plans.** An `Estimate` with services that have no rule has `complete = false` and lists them. In the comparison response and the dashboard, such a plan is shown with a visible "incomplete: no rule for <services>" banner and is never ranked or described as cheaper than a complete plan. A plan with open blocking review items (section 5) is not compared at all. Values that are only `low_confidence` and not yet confirmed are used to compute the estimate, but the plan is shown with a "needs review: N values not yet confirmed" flag linking to the review screen. Like an incomplete plan, it is never ranked or described as the best plan until the user confirms those values.
 
@@ -381,7 +383,7 @@ The hand-calculated cases and the golden tests use the same event order. A negat
 5. Everything you pay in steps 2 to 4 counts toward the out-of-pocket maximum, and the running total stops growing once it reaches the maximum.
 6. "Not covered" services count in full and do not count toward the maximum.
 
-Only the deductible part of a payment reduces the deductible; copays and coinsurance do not. The employer HSA contribution is subtracted in every scenario of a plan that has one (the user enters 0 for plans without an HSA). If `premium_per_paycheck` or `paychecks_per_year` is missing, the plan cannot be compared and the UI asks for them.
+Only the deductible part actually paid reduces the deductible; a part a maximum stopped does not. Copays and coinsurance do not reduce it. When step 5 caps a share, its parts are reduced in reverse order of accrual (coinsurance, then copay, then deductible; for the exempt branch, coinsurance, then deductible, then copay). The employer HSA contribution is subtracted in every scenario of a plan that has one (the user enters 0 for plans without an HSA). If `premium_per_paycheck` or `paychecks_per_year` is missing, the plan cannot be compared and the UI asks for them.
 
 **Pharmacy limits.** The four drug services use the plan's separate pharmacy deductible when it prints one for the tier and network, and the medical deductible otherwise; the same holds, independently, for the out-of-pocket maximum. A payment reduces only the deductible and only the maximum it was counted against. A separate pharmacy maximum of "no maximum" means drug payments are not capped and do not count toward the medical maximum.
 
@@ -393,7 +395,7 @@ Only the deductible part of a payment reduces the deductible; copays and coinsur
 | --- | --- |
 | Low | Half of each expected count, rounded down |
 | Expected | The user's answers (`UsageProfile`) |
-| High | Twice each expected count, plus one emergency room visit (`er_facility` and `er_physician`) |
+| High | Twice each expected count, plus one emergency room visit (`er_facility` and `er_physician`). When the plan does not print an emergency room physician row, the physician price is added to the facility visit and priced once with the facility rule. |
 | Worst case | Not simulated: premiums plus the in-network out-of-pocket maximum, plus the separate in-network pharmacy maximum when the plan prints one, minus the HSA contribution. If either maximum is `unlimited`, there is no worst-case number; Cairn shows "no maximum" instead. "Not covered" services and out-of-network care can cost more, and Cairn says so plainly |
 
 **Known simplifications in v1, shown in the UI:** embedded family deductibles (the family aggregate is used), visit caps and other limitation notes (shown but not applied), drug costs beyond the four SBC drug rows, drug costs a plan says do not count toward the out-of-pocket maximum (Cairn counts them), copays that count toward the deductible on some plans, and network-specific prices. Typical service prices are labeled estimates the user can edit.
@@ -461,7 +463,7 @@ cairn timeline --grad 2027-05-15 --school-plan-end 2027-06-30 --job-start 2027-0
 cairn delete-all
 ```
 
-Flag mapping onto `UsageProfile`: `--visits N` is `primary_care` N; `--specialist N` is `specialist` N; `--er N` is `er_facility` and `er_physician` N; `--rx generic|brand|none` is 12 fills of `generic_rx` or `preferred_brand_rx`; `--usage` reads a YAML map from service to count. The `timeline` flags map to the event kinds `graduation`, `school_plan_end` (the end of the school's student health insurance plan), `job_start` and `employer_plan_start`.
+Flag mapping onto `UsageProfile`: `--visits N` is `primary_care` N; `--specialist N` is `specialist` N; `--er N` is `er_facility` and `er_physician` N; `--rx generic|brand|none` is 12 fills of `generic_rx` or `preferred_brand_rx`; `--usage` reads a YAML map from service to count. When the plan does not print an emergency room physician row, the physician price is added to the facility visit and priced once with the facility rule. The `timeline` flags map to the event kinds `graduation`, `school_plan_end` (the end of the school's student health insurance plan), `job_start` and `employer_plan_start`.
 
 **Dashboard pages**
 
