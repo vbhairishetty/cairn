@@ -11,7 +11,7 @@ import app.cairn.common.SourceRef;
  */
 public record PriceAssumption(Money price, SourceRef source) {
 
-  // Bounded so that 36 services x 1,000 uses at this price still fit Money (TM-16).
+  // Bounded so that 31 medical services x 2,001 uses at this price still fit Money (TM-16).
   private static final Money MAX_PRICE = Money.of("99999.99");
 
   /** Checks the price bounds and that the source is present. */
