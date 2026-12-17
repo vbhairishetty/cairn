@@ -38,7 +38,7 @@ cards (DRAFT to READY) in `/plan-day`.
 | T-032 | Create an extraction job only for SBC uploads | sde1-implementer | DONE (PR #39) | - |
 | T-029 | Shared plan types and the validated plan the engine reads (D2a) | sde2-implementer | DONE (PR #43) | - |
 | T-028a | Collect table shapes in the extraction child; allow table cells | sde2-implementer | DONE (PR #44) | - |
-| T-028b | Read the SBC services table into rows and columns | sde2-implementer | IN_PROGRESS | T-028a |
+| T-028b | Read the SBC services table into rows and columns | sde2-implementer | IN_REVIEW (PR #47) | T-028a |
 | T-033 | Make CI survive Maven Central rate limiting | junior-implementer | DONE (PR #45) | - |
 | T-030 | Compute a plan's yearly cost with the six-step engine | sde2-implementer | IN_REVIEW (PR #46) | T-029 |
 
