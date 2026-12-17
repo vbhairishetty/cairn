@@ -9,12 +9,12 @@ import java.util.Map;
 /**
  * How many times a year each service is used, and in which network.
  *
- * @param counts uses per service, each from 0 to 1,000; a service that is absent is not used
+ * @param counts uses per service, each from 0 to 2,001; a service that is absent is not used
  * @param network the network the services are used in
  */
 public record UsageProfile(Map<Service, Integer> counts, Network network) {
 
-  private static final int MAX_COUNT = 1000;
+  private static final int MAX_COUNT = 2001;
 
   /** Copies the counts into an unmodifiable map in service order and checks every count. */
   public UsageProfile {
@@ -30,7 +30,7 @@ public record UsageProfile(Map<Service, Integer> counts, Network network) {
         throw new EngineInputException("counts must not contain a null count");
       }
       if (count < 0 || count > MAX_COUNT) {
-        throw new EngineInputException("counts must be between 0 and 1000");
+        throw new EngineInputException("counts must be between 0 and 2001");
       }
       copy.put(service, count);
     }

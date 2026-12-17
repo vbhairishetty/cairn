@@ -1,7 +1,7 @@
 ---
 id: T-028b
 title: Read the SBC services table into rows and columns
-status: IN_REVIEW
+status: DONE
 complexity: high
 risk: high
 agent: sde2-implementer

@@ -22,10 +22,10 @@ rewritten except to correct a factual error.
 
 | Measure | Count |
 | --- | --- |
-| Tasks merged | 31 |
-| Review rounds (total) | 84 |
-| Reviewer findings (High / Medium / Low) | 6 / 61 / 212 |
-| Security findings (High / Medium / Low) | 2 / 21 / 128 |
+| Tasks merged | 32 |
+| Review rounds (total) | 87 |
+| Reviewer findings (High / Medium / Low) | 7 / 63 / 215 |
+| Security findings (High / Medium / Low) | 2 / 22 / 132 |
 | Agent outputs rejected by the orchestrator | 1 |
 | CI failures after local gates passed | 5 |
 
@@ -865,3 +865,25 @@ rewritten except to correct a factual error.
 - Director decisions: D2a, D8a, R1a, R3a; approve the card; push once security passes.
 - Interview note: "A squash onto a newer main silently reverts whatever the branch never merged;
   check the diff's file list before every push."
+
+### T-028b: Read the SBC services table into rows and columns (2026-12-16)
+- Pull request: https://github.com/vbhairishetty/cairn/pull/47 (also closed T-030 and T-033)
+- Implementer: sde2-implementer (Opus); rounds: 3. The card took four readiness reviews. The
+  orchestrator's prototype showed that grouping lines by vertical gap fitted the fixtures only at
+  exactly 6 pt, so rows and columns come from the drawn cell rectangles (180 of 180 network
+  cells). The implementer stopped twice with real data: a "What You Will Pay" heading spans both
+  network columns on 8 of 10 pages (title-row join, Q1), and a strict straddle rule failed those
+  same 8 pages (orchestrator: title-row exception limited to the network columns).
+- Most important finding (reviewer, High): a shortcut for continued rows ran before the multi-row
+  check, so a crafted network cell spanning two rows put a price under the wrong service with no
+  fallback. Security then found a run straddling a column border merged two networks' values into
+  one cell (Medium); both now fall back.
+- Reviewer findings: 1 High, 2 Medium, 3 Low.
+- Security findings: 0 High, 1 Medium, 4 Low.
+- Rejected: nothing. The orchestrator hand-checked the expectation files against an independent
+  reading (90 rows, all fields equal).
+- CI: passed first time; a merge conflict in TM-08 with T-030 was resolved by keeping both
+  sentences.
+- Director decisions: approve the card; push once security passes.
+- Interview note: "A geometric reader needs one rule per failure shape, and each shortcut must run
+  after the general guard, not before it."

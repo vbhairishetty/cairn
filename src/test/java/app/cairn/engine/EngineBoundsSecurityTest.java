@@ -40,7 +40,7 @@ class EngineBoundsSecurityTest {
           Service.VISION_LENSES);
   private static final Map<Service, Integer> MAX_COUNTS =
       Arrays.stream(Service.values())
-          .collect(Collectors.toMap(Function.identity(), service -> 1000));
+          .collect(Collectors.toMap(Function.identity(), service -> 2001));
   private static final Map<Service, PriceAssumption> MAX_PRICES =
       Arrays.stream(Service.values())
           .collect(
@@ -49,17 +49,17 @@ class EngineBoundsSecurityTest {
                   service -> new PriceAssumption(money("99999.99"), PRICE_SOURCE)));
 
   @ParameterizedTest
-  @ValueSource(ints = {-1, 1001, Integer.MIN_VALUE, Integer.MAX_VALUE})
-  void countsOutsideZeroToOneThousandAreRejected(int count) {
+  @ValueSource(ints = {-1, 2002, Integer.MIN_VALUE, Integer.MAX_VALUE})
+  void countsOutsideZeroToTwoThousandAndOneAreRejected(int count) {
     Map<Service, Integer> counts = Map.of(Service.PRIMARY_CARE, count);
 
     assertThatThrownBy(() -> new UsageProfile(counts))
         .isInstanceOf(EngineInputException.class)
-        .hasMessage("counts must be between 0 and 1000");
+        .hasMessage("counts must be between 0 and 2001");
   }
 
   @ParameterizedTest
-  @ValueSource(ints = {0, 1000})
+  @ValueSource(ints = {0, 2001})
   void countsOnTheBoundsAreAccepted(int count) {
     UsageProfile usage = new UsageProfile(Map.of(Service.PRIMARY_CARE, count));
 
@@ -179,12 +179,12 @@ class EngineBoundsSecurityTest {
                                 new PriceAssumptions(MAX_PRICES)))
                     .estimate());
 
-    // 30 charged medical services (preventive is $0 in network) x 1,000 x 99,999.99, plus
+    // 30 charged medical services (preventive is $0 in network) x 2,001 x 99,999.99, plus
     // 9,999,999.99 x 52 in premiums.
-    assertThat(estimate.notCounted()).isEqualByComparingTo(money("2999999700.00"));
+    assertThat(estimate.notCounted()).isEqualByComparingTo(money("6002999399.70"));
     assertThat(estimate.premiums()).isEqualByComparingTo(money("519999999.48"));
-    assertThat(estimate.total()).isEqualByComparingTo(money("3519999699.48"));
-    assertThat(estimate.lines()).hasSize(31_000);
+    assertThat(estimate.total()).isEqualByComparingTo(money("6522999399.18"));
+    assertThat(estimate.lines()).hasSize(62_031);
     assertThat(estimate.noRule())
         .containsExactly(
             Service.DENTAL_PREVENTIVE,
@@ -213,7 +213,7 @@ class EngineBoundsSecurityTest {
                 new PriceAssumptions(MAX_PRICES));
 
     assertThat(((EstimateResult.Estimated) result).estimate().counted())
-        .isEqualByComparingTo(money("2999999700.00"));
+        .isEqualByComparingTo(money("6002999399.70"));
   }
 
   private static boolean isMedical(Service service) {
