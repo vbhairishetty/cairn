@@ -125,7 +125,7 @@ build. The full design is in [docs/designs/cairn.md](docs/designs/cairn.md).
 | Background job queue and worker | Done |
 | PDF upload with limits and dedupe | Done |
 | Extraction, normalization and validation | In progress |
-| Cost engine and plan comparison | Planned |
+| Cost engine and plan comparison | In progress |
 | Free-benefits checklist and reminders | Planned |
 | OPT and STEM OPT timeline | Planned |
 | Dashboard, command line and Docker image | Planned |
