@@ -22,6 +22,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /** TM-08 (criterion 9): a stray log line of an engine type must not leak an amount or a count. */
@@ -58,6 +59,13 @@ class EngineAmountsNotPrintedSecurityTest {
           Set.of(Service.HOSPICE),
           false);
   private static final ExcludedLine EXCLUDED = new ExcludedLine(AMOUNT, PRICE_SOURCE);
+  private static final WorstCase.Bounded BOUNDED = new WorstCase.Bounded(AMOUNT, PRICE_SOURCE);
+  private static final ScenarioSet SCENARIOS =
+      new ScenarioSet(
+          new EstimateResult.Estimated(ESTIMATE),
+          new EstimateResult.MissingPrices(Set.of(Service.IMAGING)),
+          new EstimateResult.NotComparable(true, false),
+          BOUNDED);
 
   static Stream<Arguments> engineTypes() {
     return Stream.of(
@@ -80,7 +88,11 @@ class EngineAmountsNotPrintedSecurityTest {
         Arguments.of("Excluded", new CostEvent.Excluded(AMOUNT, PRICE_SOURCE)),
         Arguments.of(
             "Breakdown", new Breakdown(AMOUNT, AMOUNT, List.of(LINE), List.of(EXCLUDED), Set.of())),
-        Arguments.of("ExcludedLine", EXCLUDED));
+        Arguments.of("ExcludedLine", EXCLUDED),
+        Arguments.of("Bounded", BOUNDED),
+        Arguments.of("NoMaximum", new WorstCase.NoMaximum()),
+        Arguments.of("NotComparable", new WorstCase.NotComparable(true, false)),
+        Arguments.of("ScenarioSet", SCENARIOS));
   }
 
   @ParameterizedTest(name = "{0}")
@@ -129,5 +141,32 @@ class EngineAmountsNotPrintedSecurityTest {
         .isEqualTo("MissingPrices[services=[imaging]]");
     assertThat(new CostEvent.Covered(Service.IMAGING, AMOUNT, PRICE_SOURCE).toString())
         .isEqualTo("Covered[service=imaging]");
+  }
+
+  @ParameterizedTest
+  @EnumSource(Scenario.class)
+  void scenarioPrintsItsNameOnly(Scenario scenario) {
+    assertThat(scenario.toString()).isEqualTo(scenario.name());
+  }
+
+  @Test
+  void scenarioUsagePrintsNoCount() {
+    UsageProfile expected = new UsageProfile(Map.of(Service.SPECIALIST, 368));
+
+    UsageProfile high = CostEngine.scenarioUsage(Scenario.HIGH, expected);
+
+    assertThat(high.counts()).containsEntry(Service.SPECIALIST, COUNT - 1);
+    assertThat(high.toString()).doesNotContain("736").doesNotContain("368");
+  }
+
+  @Test
+  void worstCaseAndScenarioSetPrintVariantNamesOnly() {
+    assertThat(BOUNDED.toString()).isEqualTo("Bounded[]");
+    assertThat(new WorstCase.NoMaximum().toString()).isEqualTo("NoMaximum[]");
+    assertThat(new WorstCase.NotComparable(true, false).toString()).isEqualTo("NotComparable[]");
+    assertThat(SCENARIOS.toString())
+        .isEqualTo(
+            "ScenarioSet[low=Estimated, expected=MissingPrices, high=NotComparable,"
+                + " worst=Bounded]");
   }
 }

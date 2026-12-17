@@ -216,6 +216,51 @@ class EngineBoundsSecurityTest {
         .isEqualByComparingTo(money("6002999399.70"));
   }
 
+  @Test
+  void anExpectedCountOfOneThousandIsAcceptedAndHighIsComputed() {
+    UsageProfile expected =
+        new UsageProfile(
+            Arrays.stream(Service.values())
+                .collect(Collectors.toMap(Function.identity(), service -> 1000)));
+    PlanBuilder builder =
+        EngineFixtures.plan().premiums(new Premiums.Known(money("9999999.99"), 52, PREMIUM_SOURCE));
+    Arrays.stream(Service.values())
+        .filter(service -> isMedical(service))
+        .forEach(service -> builder.rule(service, Network.IN_NETWORK, notCovered()));
+    ValidatedPlan plan = builder.build();
+
+    ScenarioSet set =
+        assertTimeout(
+            Duration.ofSeconds(5),
+            () ->
+                new CostEngine()
+                    .scenarios(
+                        plan, expected, CoverageTier.FAMILY, new PriceAssumptions(MAX_PRICES)));
+
+    // HIGH: 28 charged services x 2,000 plus the two ER services x 2,001, each at 99,999.99.
+    Estimate high = ((EstimateResult.Estimated) set.high()).estimate();
+    assertThat(CostEngine.scenarioUsage(Scenario.HIGH, expected).counts())
+        .containsEntry(Service.ER_FACILITY, 2001)
+        .containsEntry(Service.ER_PHYSICIAN, 2001)
+        .containsEntry(Service.PRIMARY_CARE, 2000);
+    assertThat(high.notCounted()).isEqualByComparingTo(money("6000199399.98"));
+    assertThat(high.total()).isEqualByComparingTo(money("6520199399.46"));
+  }
+
+  @Test
+  void anExpectedCountOfOneThousandAndOneIsRejected() {
+    UsageProfile expected = new UsageProfile(Map.of(Service.ER_FACILITY, 1001));
+    ValidatedPlan plan = EngineFixtures.plan().build();
+    PriceAssumptions prices = new PriceAssumptions(MAX_PRICES);
+
+    assertThatThrownBy(() -> CostEngine.scenarioUsage(Scenario.HIGH, expected))
+        .isInstanceOf(EngineInputException.class)
+        .hasMessage("expected counts must be at most 1000");
+    assertThatThrownBy(() -> new CostEngine().scenarios(plan, expected, CoverageTier.SELF, prices))
+        .isInstanceOf(EngineInputException.class)
+        .hasMessage("expected counts must be at most 1000");
+  }
+
   private static boolean isMedical(Service service) {
     return !DENTAL_AND_VISION.contains(service);
   }

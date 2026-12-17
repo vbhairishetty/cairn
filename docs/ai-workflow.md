@@ -22,10 +22,10 @@ rewritten except to correct a factual error.
 
 | Measure | Count |
 | --- | --- |
-| Tasks merged | 32 |
-| Review rounds (total) | 87 |
-| Reviewer findings (High / Medium / Low) | 7 / 63 / 215 |
-| Security findings (High / Medium / Low) | 2 / 22 / 132 |
+| Tasks merged | 34 |
+| Review rounds (total) | 91 |
+| Reviewer findings (High / Medium / Low) | 7 / 65 / 222 |
+| Security findings (High / Medium / Low) | 2 / 23 / 139 |
 | Agent outputs rejected by the orchestrator | 1 |
 | CI failures after local gates passed | 5 |
 
@@ -887,3 +887,38 @@ rewritten except to correct a factual error.
 - Director decisions: approve the card; push once security passes.
 - Interview note: "A geometric reader needs one rule per failure shape, and each shortcut must run
   after the general guard, not before it."
+
+### T-031a: Raise the engine's usage count cap to 2,001 (2026-12-16)
+- Pull request: https://github.com/vbhairishetty/cairn/pull/48 (also closed T-028b)
+- Implementer: sde1-implementer (Opus); rounds: 1. The card came out of the T-031 readiness review,
+  which split the scenario work into three cards after finding the High scenario exceeded the
+  1,000 cap (director decision c).
+- Most important finding: none blocking; the reviewer killed mutants of the cap (1,000, 2,000,
+  2,002) and the message, and the security reviewer probed the largest reachable total,
+  6,723,099,379.17, inside Money.
+- Reviewer findings: 0 High, 0 Medium, 2 Low.
+- Security findings: 0 High, 0 Medium, 3 Low (the 1,000 user-entry cap is now also stated as
+  planned in TM-16; a loose time bound; response size for the comparisons API, logged).
+- Rejected: nothing.
+- CI: passed first time.
+- Director decisions: decision c; approve the card; push once security passes.
+- Interview note: "When a scenario derives inputs from user input, size the engine cap for the
+  derived value, and keep the user-entry cap separately at the edge."
+
+### T-034a: Expose extracted cells to normalize and create the normalize plan tables (2026-12-16)
+- Pull request: https://github.com/vbhairishetty/cairn/pull/49
+- Implementer: sde1-implementer (Opus); rounds: 3. The first normalize card was split in two after a
+  readiness review; the orchestrator captured the real child output for all three fixtures to settle
+  network titles, labels, the copay exemption and continued notes before writing T-034b.
+- Most important finding (security, Medium): `NormalizedPlans.deleteAll` had no transaction guard, so
+  delete-everything run in the wrong order could miss plan rows a writer was committing; the reviewer
+  reproduced the gap, and the wipe now refuses an outer transaction and runs after the cell wipe.
+- Reviewer findings: 0 High, 2 Medium, 5 Low (one Medium was the orchestrator's own design wording,
+  which promised a review rule the director had not approved; it was narrowed back).
+- Security findings: 0 High, 1 Medium, 4 Low.
+- Rejected: nothing.
+- CI: passed first time.
+- Director decisions: 1a and 2a; approve the card and the data-and-privacy wording; push once
+  security passes.
+- Interview note: "Every per-module wipe of data a locked writer produces must run after the locked
+  wipe and outside any transaction, or it races the writer."

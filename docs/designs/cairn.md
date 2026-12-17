@@ -400,7 +400,7 @@ Only the deductible part actually paid reduces the deductible; a part a maximum 
 | Low | Half of each expected count, rounded down |
 | Expected | The user's answers (`UsageProfile`) |
 | High | Twice each expected count, plus one emergency room visit (`er_facility` and `er_physician`). When the plan does not print an emergency room physician row, the physician price is added to the facility visit and priced once with the facility rule. |
-| Worst case | Not simulated: premiums plus the in-network out-of-pocket maximum, plus the separate in-network pharmacy maximum when the plan prints one, minus the HSA contribution. If either maximum is `unlimited`, there is no worst-case number; Cairn shows "no maximum" instead. "Not covered" services and out-of-network care can cost more, and Cairn says so plainly |
+| Worst case | Not simulated: premiums plus the in-network out-of-pocket maximum, plus the separate in-network pharmacy maximum when the plan prints one, minus the HSA contribution. If the in-network maximum is missing, or either maximum is `unlimited`, there is no worst-case number; Cairn shows "no maximum" instead. "Not covered" services and out-of-network care can cost more, and Cairn says so plainly |
 
 **Known simplifications in v1, shown in the UI:** embedded family deductibles (the family aggregate is used), visit caps and other limitation notes (shown but not applied), drug costs beyond the four SBC drug rows, drug costs a plan says do not count toward the out-of-pocket maximum (Cairn counts them), copays that count toward the deductible on some plans, and network-specific prices. Typical service prices are labeled estimates the user can edit.
 
