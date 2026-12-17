@@ -1,7 +1,7 @@
 ---
 id: T-030
 title: Compute a plan's yearly cost with the six-step engine
-status: IN_PROGRESS
+status: IN_REVIEW
 complexity: high
 risk: high
 agent: sde2-implementer
