@@ -121,7 +121,10 @@ cards have input. Several choices here change public APIs or cross module lines:
   that list are not proven. It prints one token line (`needs_ocr` when the text averages under
   50 characters a page, `encrypted_pdf`, `too_many_pages`, or `not_an_sbc`) or 1 to 20,000 JSON
   lines of exactly `page`, `section`, `row`, `col`, `text` and `bbox`, one per visual line with
-  column 0, except that services cells may be table cells, several to a row (T-028b).
+  column 0, except that services cells may be table cells, several to a row (T-028b). A services
+  page is a table page when any services cell has `col` 1 or more, and the title row (service cell
+  "Services You May Need") is the table's first row. Rows are numbered per page in printed order, so
+  (row, col) still increases; a page the table reader refuses prints its services lines as before.
 - Sections (T-027): the child tags each line with its SBC section by headings, in reading order
   (`SectionLocator`, pure and linear). It prints `not_an_sbc` and no cells when fewer than 2 of
   the 3 required headings are found: "Important Questions", "Common Medical Event" (detected

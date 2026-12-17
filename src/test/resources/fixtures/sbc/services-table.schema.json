@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cairn.app/test/services-table.schema.json",
+  "title": "Expected services table of one SBC fixture (T-028b)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["fixture", "network_columns", "rows", "continuations"],
+  "properties": {
+    "fixture": { "type": "string", "pattern": "^[a-z0-9-]+\\.pdf$" },
+    "network_columns": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["in_network", "out_of_network"],
+      "properties": {
+        "in_network": { "type": "integer", "minimum": 2, "maximum": 4 },
+        "out_of_network": { "type": "integer", "minimum": 2, "maximum": 4 }
+      }
+    },
+    "rows": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["page", "service_text", "services", "in_network", "out_of_network"],
+        "properties": {
+          "page": { "type": "integer", "minimum": 1, "maximum": 50 },
+          "service_text": { "$ref": "#/$defs/text" },
+          "services": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string", "pattern": "^[a-z][a-z_]*$" }
+          },
+          "in_network": { "$ref": "#/$defs/text" },
+          "out_of_network": { "$ref": "#/$defs/text" },
+          "limitations": { "$ref": "#/$defs/text" }
+        }
+      }
+    },
+    "continuations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["page", "col", "text"],
+        "properties": {
+          "page": { "type": "integer", "minimum": 1, "maximum": 50 },
+          "col": { "type": "integer", "minimum": 0, "maximum": 5 },
+          "text": { "$ref": "#/$defs/text" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "text": { "type": "string", "minLength": 1, "maxLength": 2000, "pattern": "^\\S(.*\\S)?$" }
+  }
+}

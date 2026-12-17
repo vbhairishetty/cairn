@@ -7,11 +7,14 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Function;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.io.MemoryUsageSetting;
@@ -32,8 +35,12 @@ import tools.jackson.databind.json.JsonMapper;
  * section by {@link SectionLocator}, then exit 0. A file PDFBox cannot read, or a line over 2,000
  * characters, exits 5 with no output. Out of memory exits 3 through {@code
  * -XX:+ExitOnOutOfMemoryError}; the child's own deadline exits 4. Everything PDFBox or a logger
- * would print is dropped, since it can quote document bytes. Images are never decoded. Pages with
- * services lines also go through {@link ShapeCollector}, whose result is not used yet.
+ * would print is dropped, since it can quote document bytes. Images are never decoded.
+ *
+ * <p>Pages with services lines also go through {@link ShapeCollector}, and {@link
+ * ServicesTableReader} turns their services lines into table cells, several to a row (T-028b). Rows
+ * are numbered per page in printed order. A page whose shapes or table the reader refuses prints
+ * its services lines exactly as before, one cell per visual line.
  */
 public final class TextExtractorMain {
 
@@ -61,6 +68,21 @@ public final class TextExtractorMain {
     Result {
       lines = List.copyOf(lines);
     }
+  }
+
+  /** The line cells of the whole document and the runs of each page. */
+  record Stripped(List<ExtractedCell> lines, Map<Integer, List<TextRun>> runsByPage) {}
+
+  /** Strips the document once, with the default run split. */
+  static Stripped strip(PDDocument document) throws IOException {
+    return strip(document, TextLineStripper.RUN_SPLIT);
+  }
+
+  /** Strips the document once; package-private so tests can vary the run split. */
+  static Stripped strip(PDDocument document, double runSplit) throws IOException {
+    TextLineStripper stripper = new TextLineStripper(runSplit);
+    stripper.writeText(document, Writer.nullWriter());
+    return new Stripped(stripper.cells(), stripper.runsByPage());
   }
 
   /** Arguments: the file to open, the most pages it may have, and the time limit in ms. */
@@ -146,61 +168,217 @@ public final class TextExtractorMain {
     }
   }
 
+  // The steps of T-028b: strip once, check for scans, find sections, then read the services table
+  // of each page with services lines; a page without a table keeps its line cells.
   private static Result cells(PDDocument document, int pages, Function<PDPage, ShapeResult> shapes)
       throws IOException {
-    TextLineStripper stripper = new TextLineStripper();
-    stripper.writeText(document, Writer.nullWriter());
-    List<ExtractedCell> cells = stripper.cells();
+    Located located = locate(document, pages);
+    if (located.refusal() != null) {
+      return located.refusal();
+    }
+    Map<Integer, ServicesTableReader.Table> tables = new HashMap<>();
+    for (Map.Entry<Integer, List<TextRun>> page : located.servicesRuns().entrySet()) {
+      if (shapes.apply(document.getPage(page.getKey() - 1))
+          instanceof ShapeResult.Shapes(List<PageShape> drawn)) {
+        ServicesTableReader.readTable(page.getValue(), drawn, Tuning.DEFAULT)
+            .ifPresent(table -> tables.put(page.getKey(), table));
+      }
+    }
+    return new Result(0, emit(located.lines(), located.sections(), tables, located.servicesRuns()));
+  }
+
+  /** The lines, their sections and the services runs; or the token the child prints instead. */
+  private record Located(
+      Result refusal,
+      List<ExtractedCell> lines,
+      List<CellSection> sections,
+      Map<Integer, List<TextRun>> servicesRuns) {}
+
+  // Strips, checks for scans and finds sections. The runs of lines outside the services section
+  // are not kept past this step: once it returns, nothing refers to them.
+  private static Located locate(PDDocument document, int pages) throws IOException {
+    Stripped stripped = strip(document);
+    List<ExtractedCell> cells = stripped.lines();
     long characters = 0;
     for (ExtractedCell cell : cells) {
       characters += cell.text().codePointCount(0, cell.text().length());
     }
     if (characters < (long) MIN_CHARACTERS_PER_PAGE * pages) {
-      return token("needs_ocr");
+      return new Located(token("needs_ocr"), List.of(), List.of(), Map.of());
     }
     SectionLocator.Result located =
         SectionLocator.locate(
             cells.stream().map(cell -> new SectionLocator.Line(cell.page(), cell.text())).toList());
     if (!located.isSbc()) {
-      return token("not_an_sbc");
+      return new Located(token("not_an_sbc"), List.of(), List.of(), Map.of());
     }
-    collectShapes(document, cells, located.sections(), shapes);
-    List<String> lines = new ArrayList<>(cells.size());
-    for (int i = 0; i < cells.size(); i++) {
-      ExtractedCell cell = cells.get(i);
-      // Only the section changes; page, row, column and text stay as the stripper found them.
-      lines.add(
+    List<CellSection> sections = located.sections();
+    return new Located(null, cells, sections, servicesRuns(stripped, sections));
+  }
+
+  /**
+   * The runs of each page's services lines, by page, for pages with any services line (an empty
+   * list when those lines have no runs). Package-private for the in-process tests.
+   */
+  static Map<Integer, List<TextRun>> servicesRuns(Stripped stripped, List<CellSection> sections) {
+    Map<Integer, Set<Integer>> servicesLines = new TreeMap<>();
+    for (int i = 0; i < stripped.lines().size(); i++) {
+      if (sections.get(i) == CellSection.SERVICES) {
+        ExtractedCell line = stripped.lines().get(i);
+        servicesLines.computeIfAbsent(line.page(), page -> new HashSet<>()).add(line.row());
+      }
+    }
+    Map<Integer, List<TextRun>> runs = new TreeMap<>();
+    for (Map.Entry<Integer, Set<Integer>> page : servicesLines.entrySet()) {
+      List<TextRun> pageRuns = new ArrayList<>();
+      for (TextRun run : stripped.runsByPage().getOrDefault(page.getKey(), List.of())) {
+        if (page.getValue().contains(run.line())) {
+          pageRuns.add(run);
+        }
+      }
+      runs.put(page.getKey(), pageRuns);
+    }
+    return runs;
+  }
+
+  // Each page's cells with rows numbered from 0 in emission order. A page with a table prints the
+  // lines before its services lines, the table rows, the services lines outside the table, then
+  // the lines after; every other page prints its lines as the stripper found them.
+  private static List<String> emit(
+      List<ExtractedCell> cells,
+      List<CellSection> sections,
+      Map<Integer, ServicesTableReader.Table> tables,
+      Map<Integer, List<TextRun>> servicesRuns) {
+    List<String> out = new ArrayList<>(cells.size());
+    int start = 0;
+    while (start < cells.size()) {
+      int page = cells.get(start).page();
+      int end = start;
+      while (end < cells.size() && cells.get(end).page() == page) {
+        end++;
+      }
+      ServicesTableReader.Table table = tables.get(page);
+      Counter row = new Counter();
+      if (table == null) {
+        for (int i = start; i < end; i++) {
+          out.add(line(cells.get(i), sections.get(i), row));
+        }
+      } else {
+        emitTablePage(
+            cells.subList(start, end),
+            sections.subList(start, end),
+            table,
+            servicesRuns.get(page),
+            row,
+            out);
+      }
+      start = end;
+    }
+    return out;
+  }
+
+  private static void emitTablePage(
+      List<ExtractedCell> cells,
+      List<CellSection> sections,
+      ServicesTableReader.Table table,
+      List<TextRun> runs,
+      Counter row,
+      List<String> out) {
+    int first = sections.indexOf(CellSection.SERVICES);
+    int last = sections.lastIndexOf(CellSection.SERVICES);
+    for (int i = 0; i < first; i++) {
+      out.add(line(cells.get(i), sections.get(i), row));
+    }
+    int tableRow = -1;
+    for (TableCell cell : table.cells()) {
+      if (cell.row() != tableRow) {
+        tableRow = cell.row();
+        row.next();
+      }
+      out.add(
           json(
               new ExtractedCell(
-                  cell.page(),
-                  located.sections().get(i),
-                  cell.row(),
+                  cells.getFirst().page(),
+                  CellSection.SERVICES,
+                  row.current(),
                   cell.col(),
                   cell.text(),
                   cell.bbox())));
     }
-    return new Result(0, lines);
-  }
-
-  // Shapes of each page with services lines, one page at a time. Nothing uses them yet (the table
-  // reader is T-028b); a page whose collection stops (too many, rotated, failed) keeps its lines.
-  private static void collectShapes(
-      PDDocument document,
-      List<ExtractedCell> cells,
-      List<CellSection> sections,
-      Function<PDPage, ShapeResult> shapes) {
-    Set<Integer> servicesPages = new HashSet<>();
-    for (int i = 0; i < cells.size(); i++) {
-      if (sections.get(i) == CellSection.SERVICES) {
-        servicesPages.add(cells.get(i).page());
+    Map<Integer, List<TextRun>> outsideByLine = byLine(table.outside());
+    Map<Integer, List<TextRun>> runsByLine = byLine(runs);
+    for (int i = first; i <= last; i++) {
+      ExtractedCell line = cells.get(i);
+      if (sections.get(i) != CellSection.SERVICES) {
+        out.add(line(line, sections.get(i), row));
+        continue;
+      }
+      List<TextRun> outside = outsideByLine.getOrDefault(line.row(), List.of());
+      if (outside.size() == runsByLine.getOrDefault(line.row(), List.of()).size()) {
+        // No run of this line is in the table: the line prints as it always did.
+        out.add(line(line, CellSection.SERVICES, row));
+      } else if (!outside.isEmpty()) {
+        out.add(outsideRuns(line, outside, row));
       }
     }
-    int number = 0;
-    for (PDPage page : document.getPages()) {
-      number++;
-      if (servicesPages.contains(number)) {
-        ShapeResult unused = shapes.apply(page);
-      }
+    for (int i = last + 1; i < cells.size(); i++) {
+      out.add(line(cells.get(i), sections.get(i), row));
+    }
+  }
+
+  private static Map<Integer, List<TextRun>> byLine(List<TextRun> runs) {
+    Map<Integer, List<TextRun>> byLine = new HashMap<>();
+    for (TextRun run : runs) {
+      byLine.computeIfAbsent(run.line(), line -> new ArrayList<>()).add(run);
+    }
+    return byLine;
+  }
+
+  // The runs of a line that lie outside the table, as one cell in x order.
+  private static String outsideRuns(ExtractedCell line, List<TextRun> runs, Counter row) {
+    List<TextRun> ordered = new ArrayList<>(runs);
+    ordered.sort(Comparator.comparingDouble(TextRun::x0));
+    StringBuilder text = new StringBuilder();
+    double x0 = Double.MAX_VALUE;
+    double y0 = Double.MAX_VALUE;
+    double x1 = -Double.MAX_VALUE;
+    double y1 = -Double.MAX_VALUE;
+    for (TextRun run : ordered) {
+      text.append(run.text()).append(' ');
+      x0 = Math.min(x0, run.x0());
+      y0 = Math.min(y0, run.y0());
+      x1 = Math.max(x1, run.x1());
+      y1 = Math.max(y1, run.y1());
+    }
+    row.next();
+    return json(
+        new ExtractedCell(
+            line.page(),
+            CellSection.SERVICES,
+            row.current(),
+            0,
+            clean(text.toString()),
+            new Bbox(x0, y0, x1, y1)));
+  }
+
+  // Only the section and the row change; page, column, text and box stay as the stripper found.
+  private static String line(ExtractedCell cell, CellSection section, Counter row) {
+    row.next();
+    return json(
+        new ExtractedCell(
+            cell.page(), section, row.current(), cell.col(), cell.text(), cell.bbox()));
+  }
+
+  /** Rows of one page, counted from 0 in emission order. */
+  private static final class Counter {
+    private int value = -1;
+
+    void next() {
+      value++;
+    }
+
+    int current() {
+      return value;
     }
   }
 

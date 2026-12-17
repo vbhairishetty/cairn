@@ -22,10 +22,10 @@ rewritten except to correct a factual error.
 
 | Measure | Count |
 | --- | --- |
-| Tasks merged | 27 |
-| Review rounds (total) | 73 |
-| Reviewer findings (High / Medium / Low) | 6 / 56 / 191 |
-| Security findings (High / Medium / Low) | 2 / 20 / 114 |
+| Tasks merged | 31 |
+| Review rounds (total) | 84 |
+| Reviewer findings (High / Medium / Low) | 6 / 61 / 212 |
+| Security findings (High / Medium / Low) | 2 / 21 / 128 |
 | Agent outputs rejected by the orchestrator | 1 |
 | CI failures after local gates passed | 5 |
 
@@ -783,3 +783,85 @@ rewritten except to correct a factual error.
 - Director decisions: approve the card; push with the two wording fixes.
 - Interview note: "A one-line change still left the design contradicting itself in two other
   places; grep the whole design for the old behavior, not just the row the card names."
+
+### T-029: Shared plan types and the validated plan (2026-12-05 to 2026-12-16)
+- Pull request: https://github.com/vbhairishetty/cairn/pull/43 (also closed T-032)
+- Implementer: sde2-implementer (Opus); rounds: 3. The card took two readiness reviews: the first
+  moved the scenario, limit-kind and plan-kind enums into `common` and raised the plan-level
+  deductible facts, which the director decided as D2a (copay exemption and pharmacy limits in
+  v0.1.0); the second found the D2a pseudocode never used the pharmacy counters and fixed the
+  worst-case, property and reconciliation text to match.
+- Most important finding (reviewer): `plansDifferWhenAnyPartDiffers` covered 4 of 10 fields, so
+  dropping any of the other six from `equals` left the suite green; now one case per argument.
+- Reviewer findings: 0 High, 1 Medium, 4 Low. Section 6 matched the approved wording byte for
+  byte.
+- Security findings: 0 High, 0 Medium, 5 Low. `DeductibleTreatment` printed its source record,
+  which the project's own log scan rejected; rates trusted a `BigDecimal` subclass; nulls were
+  checked before the copy; an attached exception cause. All fixed with tests.
+- Rejected: nothing. The "in review" status commit was pushed after the merge snapshot and did
+  not reach `main`; the close-out sets DONE.
+- CI: passed first time.
+- Director decisions: D2a; approve the card and its section 6 wording; push.
+- Interview note: "A hand-written equals over ten fields needs ten tests, one per field; a test
+  named 'any part differs' that checks four is a false comfort."
+
+### T-028a: Collect table shapes in the extraction child (2026-12-05 to 2026-12-16)
+- Pull request: https://github.com/vbhairishetty/cairn/pull/44
+- Implementer: sde2-implementer (Opus); rounds: 3. The table card was split in two after a
+  readiness review found the output parser would reject every multi-cell row; the orchestrator's
+  prototype showed row grouping by vertical gap fitted the fixtures only at exactly 6 pt, so the
+  design moved to the drawn cell rectangles (180 of 180 cells, stable under perturbation).
+- Most important finding (reviewer): cap tests were built from the cap constants, so a cap raised
+  a hundredfold passed every test; now literal inputs. Security then found a string `/Subtype`
+  form reached PDFBox and form re-parsing was unbounded; fixed with a `/Form` name check and a
+  1,000 form-draw cap.
+- Reviewer findings: 0 High, 1 Medium, 7 Low (killed 24 of 26 mutants in round 1, all in round 2).
+- Security findings: 0 High, 0 Medium, 4 Low. Accepted with the orchestrator's reason: a large
+  form drawn many times still reaches the child's time limit, as the text stripper already does;
+  a follow-up card bounds the stripper.
+- Rejected: nothing.
+- CI: passed first time.
+- Director decisions: approve the card; push.
+- Interview note: "The safest way to run a PDF engine on untrusted input is an operator
+  allowlist: it removes whole classes of decoding instead of trusting each one is lazy."
+
+### T-033: Make CI survive Maven Central rate limiting (2026-12-16)
+- Pull request: https://github.com/vbhairishetty/cairn/pull/45 (also moved v0.1.0 to Dec 30 and
+  the plan diff to v0.1.1)
+- Implementer: junior-implementer (Opus); rounds: 3. The card asked for Maven retry settings in
+  `.mvn/maven.config`; the implementer found BuildGuard (TM-14) forbids that file and, with
+  javap, that Maven 3.9.16 already retries 429 three times. Orchestrator decision: ship only the
+  cache split.
+- Most important finding (reviewer): the card's root cause was wrong (the orchestrator's error).
+  Run logs showed the compile-only CodeQL job, not jqwik-ban, saved the shared setup-java cache,
+  so jqwik-ban was still exposed; both test jobs now have their own keys.
+- Reviewer findings: 0 High, 1 Medium, 4 Low.
+- Security findings: 0 High, 1 Medium, 1 Low. S1: `restore-keys` (added in round 2) would carry a
+  poisoned main entry forward forever; removed, so a pom change starts clean.
+- Rejected: nothing.
+- CI: green; the first run saved `maven-build-Linux-...` and `maven-jqwik-ban-Linux-...`, and a
+  re-run (run 49887690908, attempt 2) logged `Cache restored from key` for both (criterion 3).
+- Director decisions: approve the card; push once security passes; the Dec 16 date and cut.
+- Interview note: "Read the CI logs for which job actually wrote a cache before trusting a root
+  cause; GitHub cache keys are immutable, so the first writer wins."
+
+### T-030: Compute a plan's yearly cost with the six-step engine (2026-12-16)
+- Pull request: https://github.com/vbhairishetty/cairn/pull/46
+- Implementer: sde2-implementer (Opus); rounds: 2. The card took one readiness review that checked
+  every hand-worked number and raised two money rules the director decided: R1a (more emergency
+  physician than facility visits is rejected) and R3a (the deductible is reduced only by the part
+  actually paid after a cap).
+- Most important finding (reviewer): the arithmetic matched 12 independent hand-worked cases to
+  the cent, but the decided check order and the exact-network rule for pharmacy limits had no
+  test; moving the R1a throw or adding an rx fallback passed every test. Both are now pinned.
+- Reviewer findings: 0 High, 2 Medium, 6 Low.
+- Security findings: 0 High, 0 Medium, 4 Low (the High scenario can exceed the 1,000 count cap,
+  a decision for T-031; R1a reachable from user input; Money keeps a BigDecimal subclass; the
+  threat model did not name the engine bounds). Follow-ups are in TASKS.md.
+- Rejected: nothing. The orchestrator restored the design clause "Copays and coinsurance do not
+  reduce it", which the implementer had dropped while applying the R3a sentence.
+- CI: passed first time. Before the push, the orchestrator found its own squash would have
+  reverted PR #45 (a failed merge of `main` it had not noticed) and rebuilt the commit.
+- Director decisions: D2a, D8a, R1a, R3a; approve the card; push once security passes.
+- Interview note: "A squash onto a newer main silently reverts whatever the branch never merged;
+  check the diff's file list before every push."

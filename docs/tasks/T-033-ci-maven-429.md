@@ -1,7 +1,7 @@
 ---
 id: T-033
 title: Make CI survive Maven Central rate limiting
-status: IN_PROGRESS
+status: DONE
 complexity: low
 risk: medium
 agent: junior-implementer

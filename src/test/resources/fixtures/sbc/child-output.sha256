@@ -1,6 +1,8 @@
-# SHA-256 of the extraction child's stdout for each fixture, captured at 0879b63 (before T-028a)
-# by running TextExtractorMain with the production JVM flags, page limit 50 and a 30-second limit.
+# SHA-256 of the extraction child's stdout for each fixture, re-captured at the T-028b
+# implementation commit (services table cells) by running TextExtractorMain with the production JVM
+# flags, page limit 50 and a 30-second limit. Trusted because ServicesTableGoldenIT checks the
+# content. The line output from before T-028b is pinned in child-output-lines.sha256.
 # Format: <sha256> <fixture file name>. Checked by ChildOutputUnchangedIT.
-c1f8e08daac6f3350a83d7a0e5a2be38847a18f5411b06d992836ad9c0bcbcb2 kaiser-seattle-most-standard-2026.pdf
-f4f8e761923e319bd6b74c572a73eb835c5b96fe7690ec769fee875421dfbd61 aetna-seattle-most-preventive-2026.pdf
-b40f16ae946c07e12e75d118cf0a3161a16bc784800732da2d1ea2a4b2ca4b89 premera-standard-ppo-2026.pdf
+335e3feb8b143646faee9ce27f9eae2c503971da877313fe8acf2bad733590f5 kaiser-seattle-most-standard-2026.pdf
+befabb2819b376ed9cc0547b6c02c86830e88b54c668272aaf7a75dfdb525f51 aetna-seattle-most-preventive-2026.pdf
+91e3bfb13c5b2970bce148b067d7464cca5778c5a129b2f185c473ed5cc13d24 premera-standard-ppo-2026.pdf

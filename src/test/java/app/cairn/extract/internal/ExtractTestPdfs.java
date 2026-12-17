@@ -84,6 +84,36 @@ final class ExtractTestPdfs {
     }
   }
 
+  /** A filled rectangle in unrotated user space: lower-left corner, width and height. */
+  record Rect(double x, double y, double width, double height) {}
+
+  /** Like {@link #pdf}, with filled rectangles drawn on the first page after its text. */
+  static byte[] pdfWithRectangles(List<Rect> rectangles, Page first, Page... rest) {
+    try (PDDocument document = document()) {
+      PDPage page = page(document, first);
+      StringBuilder drawing = new StringBuilder();
+      for (Rect rect : rectangles) {
+        drawing
+            .append(rect.x())
+            .append(' ')
+            .append(rect.y())
+            .append(' ')
+            .append(rect.width())
+            .append(' ')
+            .append(rect.height())
+            .append(" re f\n");
+      }
+      appendContent(document, page, drawing.toString());
+      document.addPage(page);
+      for (Page more : rest) {
+        document.addPage(page(document, more));
+      }
+      return save(document);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
   /** Pages that each carry one line of {@code perPage} letters. */
   static byte[] lettersPerPage(int... perPage) {
     Page[] pages = new Page[perPage.length];

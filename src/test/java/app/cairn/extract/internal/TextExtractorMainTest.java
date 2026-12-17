@@ -1,6 +1,7 @@
 package app.cairn.extract.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.within;
 
 import app.cairn.documents.SyntheticPdfs;
@@ -10,9 +11,13 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -374,6 +379,28 @@ class TextExtractorMainTest {
     assertThat(TextExtractorMain.clean(raw)).isEqualTo(expected);
   }
 
+  /** T-028b S4: only the runs of services lines are kept for the table step. */
+  @Test
+  void onlyTheRunsOfServicesLinesAreKeptForTheTableStep() throws IOException {
+    byte[] pdf = tablePdf();
+    try (PDDocument document = Loader.loadPDF(pdf)) {
+      TextExtractorMain.Stripped stripped = TextExtractorMain.strip(document);
+      List<CellSection> sections =
+          SectionLocator.locate(
+                  stripped.lines().stream()
+                      .map(line -> new SectionLocator.Line(line.page(), line.text()))
+                      .toList())
+              .sections();
+
+      Map<Integer, List<TextRun>> runs = TextExtractorMain.servicesRuns(stripped, sections);
+
+      assertThat(runs.keySet()).containsExactly(1, 2);
+      assertThat(runs.get(1)).extracting(TextRun::line).doesNotContain(0).contains(1, 2, 3, 4);
+      assertThat(runs.get(2)).extracting(TextRun::line).containsOnly(0);
+      assertThat(stripped.runsByPage().get(2)).extracting(TextRun::line).contains(0, 1);
+    }
+  }
+
   @Test
   void shapesAreCollectedOnlyOnPagesWithServicesLines() throws IOException {
     Path file = write(servicesPdf());
@@ -401,26 +428,335 @@ class TextExtractorMainTest {
     assertThat(collected).containsExactly(2, 3);
   }
 
+  // T-028b criteria 5 and 6: a page whose shapes give no table keeps its line cells.
+
   @ParameterizedTest
-  @MethodSource("shapeResults")
-  void noShapeResultChangesTheOutput(ShapeResult shapes) throws IOException {
-    Path file = write(servicesPdf());
-    TextExtractorMain.Result expected =
-        TextExtractorMain.run(file, 50, page -> new ShapeResult.Shapes(List.of()));
+  @MethodSource("refusedShapeResults")
+  void aPageWhoseShapesGiveNoTableKeepsItsLineCells(ShapeResult shapes) throws IOException {
+    Path file = write(tablePdf());
 
     TextExtractorMain.Result result = TextExtractorMain.run(file, 50, page -> shapes);
 
-    assertThat(result).isEqualTo(expected);
-    assertThat(result).isEqualTo(TextExtractorMain.run(file, 50));
+    assertThat(result.exitCode()).isZero();
+    assertThat(result.lines().stream().map(TextExtractorMainTest::cell).toList())
+        .containsExactlyElementsOf(TABLE_PDF_LINES);
   }
 
-  static Stream<ShapeResult> shapeResults() {
+  static Stream<ShapeResult> refusedShapeResults() {
     return Stream.of(
-        new ShapeResult.Shapes(List.of(new PageShape(1, 2, 3, 4))),
-        new ShapeResult.Shapes(List.of()),
         new ShapeResult.TooMany(),
         new ShapeResult.Rotated(),
-        new ShapeResult.Failed());
+        new ShapeResult.Failed(),
+        new ShapeResult.Shapes(List.of()),
+        new ShapeResult.Shapes(List.of(new PageShape(1, 2, 3, 4))));
+  }
+
+  @Test
+  void aServicesPageWithADrawnTableIsEmittedCellByCellWithRowsCountedInEmissionOrder()
+      throws IOException {
+    Path file = write(tablePdf());
+
+    TextExtractorMain.Result result = TextExtractorMain.run(file, 50);
+
+    assertThat(result.exitCode()).isZero();
+    assertThat(result.lines().stream().map(TextExtractorMainTest::cell).toList())
+        .containsExactly(
+            "1 important_questions 0 0 Important Questions Answers FAKE",
+            "1 services 1 0 Common Medical Event",
+            "1 services 1 1 Services You May Need",
+            "1 services 1 2 Network Provider",
+            "1 services 1 3 Out-of-Network Provider",
+            "1 services 1 4 Limitations",
+            "1 services 2 0 If you visit",
+            "1 services 2 1 Primary care visit",
+            "1 services 2 2 FAKE-15 copay",
+            "1 services 2 3 Not covered",
+            "1 services 2 4 None",
+            "1 services 3 1 Specialist visit",
+            "1 services 3 2 FAKE-50 copay",
+            "1 services 3 3 Not covered",
+            "1 services 3 4 Prior approval",
+            "1 services 4 0 Page 1 of 2",
+            "2 services 0 0 Important Questions FAKE",
+            "2 coverage_examples 1 0 About these Coverage Examples: FAKE");
+  }
+
+  @Test
+  void aRunRightOfTheTableOnALineWithTableCellsIsPrintedAfterTheTableAsAColumnZeroCell()
+      throws IOException {
+    Path file = write(tablePdf(List.of(new Text(594, 642, 8, "Pg 2"))));
+
+    TextExtractorMain.Result table = TextExtractorMain.run(file, 50);
+    TextExtractorMain.Result lines =
+        TextExtractorMain.run(file, 50, page -> new ShapeResult.TooMany());
+
+    assertThat(table.lines().stream().map(TextExtractorMainTest::cell).toList())
+        .containsExactly(
+            "1 important_questions 0 0 Important Questions Answers FAKE",
+            "1 services 1 0 Common Medical Event",
+            "1 services 1 1 Services You May Need",
+            "1 services 1 2 Network Provider",
+            "1 services 1 3 Out-of-Network Provider",
+            "1 services 1 4 Limitations",
+            "1 services 2 0 If you visit",
+            "1 services 2 1 Primary care visit",
+            "1 services 2 2 FAKE-15 copay",
+            "1 services 2 3 Not covered",
+            "1 services 2 4 None",
+            "1 services 3 1 Specialist visit",
+            "1 services 3 2 FAKE-50 copay",
+            "1 services 3 3 Not covered",
+            "1 services 3 4 Prior approval",
+            "1 services 4 0 Pg 2",
+            "1 services 5 0 Page 1 of 2",
+            "2 services 0 0 Important Questions FAKE",
+            "2 coverage_examples 1 0 About these Coverage Examples: FAKE");
+    assertThat(servicesWords(table)).isEqualTo(servicesWords(lines));
+  }
+
+  /**
+   * T-028b S1: an in-network value ending 2 points left of a boundary and an out-of-network value
+   * starting 3 points right of it are one run (gap 5 points), so the page must keep its lines.
+   */
+  @Test
+  void aRunStraddlingAColumnBoundaryKeepsThePagesLinesByteForByte() throws IOException {
+    double inNetworkEnd = 370 - 2;
+    Path file =
+        write(
+            tablePdf(
+                List.of(
+                    new Text(inNetworkEnd - ExtractTestPdfs.width("FAKE-15", 8), 642, 8, "FAKE-15"),
+                    new Text(373, 642, 8, "FAKE-60")),
+                List.of("FAKE-15 copay", "Not covered")));
+
+    TextExtractorMain.Result result = TextExtractorMain.run(file, 50);
+    TextExtractorMain.Result lines =
+        TextExtractorMain.run(file, 50, page -> new ShapeResult.TooMany());
+
+    assertThat(result).isEqualTo(lines);
+    assertThat(result.lines().stream().map(TextExtractorMainTest::cell).toList())
+        .contains("1 services 2 0 If you visit Primary care visit FAKE-15 FAKE-60 None");
+  }
+
+  @Test
+  void aTableCellsBoxIsTheUnionOfItsRuns() throws IOException {
+    TextExtractorMain.Result result = TextExtractorMain.run(write(tablePdf()), 50);
+
+    String line =
+        result.lines().stream()
+            .filter(l -> json(l).get("text").stringValue().equals("Primary care visit"))
+            .findFirst()
+            .orElseThrow();
+    double[] box = box(line);
+    assertThat(box[0]).isCloseTo(135, within(TOLERANCE));
+    assertThat(box[1])
+        .isCloseTo(792 - 642 - 8 * ExtractTestPdfs.GLYPH_HEIGHT_PER_POINT, within(TOLERANCE));
+    assertThat(box[2])
+        .isCloseTo(135 + ExtractTestPdfs.width("Primary care visit", 8), within(TOLERANCE));
+    assertThat(box[3]).isCloseTo(792 - 642, within(TOLERANCE));
+  }
+
+  @Test
+  void theTableAndTheLinesCarryTheSameWordsOnTheServicesPage() throws IOException {
+    Path file = write(tablePdf());
+
+    TextExtractorMain.Result table = TextExtractorMain.run(file, 50);
+    TextExtractorMain.Result lines =
+        TextExtractorMain.run(file, 50, page -> new ShapeResult.TooMany());
+
+    assertThat(servicesWords(table)).isNotEmpty().isEqualTo(servicesWords(lines));
+    assertThat(table.lines()).isNotEqualTo(lines.lines());
+  }
+
+  // T-028b criterion 1: runs.
+
+  @Test
+  void aLineSplitsIntoRunsAtGapsOverSixPointsAndKeepsItsLineCell() throws IOException {
+    String first = "Alpha beta";
+    double gamma = 72 + ExtractTestPdfs.width(first, 10) + 5.5;
+    double delta = gamma + ExtractTestPdfs.width("gamma", 10) + 6.5;
+    byte[] pdf =
+        ExtractTestPdfs.pdf(
+            Page.letter(
+                new Text(72, 700, 10, first),
+                new Text(gamma, 700, 10, "gamma"),
+                new Text(delta, 700, 10, "delta")),
+            ExtractTestPdfs.headingsPage());
+
+    TextExtractorMain.Stripped stripped = strip(pdf, 6);
+
+    assertThat(stripped.lines().getFirst().text()).isEqualTo("Alpha beta gamma delta");
+    assertThat(stripped.runsByPage().get(1))
+        .extracting(TextRun::line, TextRun::text)
+        .containsExactly(tuple(0, "Alpha beta gamma"), tuple(0, "delta"));
+    TextRun run = stripped.runsByPage().get(1).getLast();
+    assertThat(run.x0()).isCloseTo(delta, within(TOLERANCE));
+    assertThat(run.x1()).isCloseTo(delta + ExtractTestPdfs.width("delta", 10), within(TOLERANCE));
+    assertThat(run.y0())
+        .isCloseTo(92 - 10 * ExtractTestPdfs.GLYPH_HEIGHT_PER_POINT, within(TOLERANCE));
+    assertThat(run.y1()).isCloseTo(92, within(TOLERANCE));
+  }
+
+  /**
+   * Helvetica's x, y, z, v and s are 500 units wide, so at 8 points each is exactly 4.0 points and
+   * every position here is exact in float: "xyz" from 72 ends at 84.0, so the gaps are 6.0 and
+   * 6.0078125 (6 plus 1/128).
+   */
+  @Test
+  void aGapOfExactlySixPointsKeepsOneRunAndAGapJustOverSplits() throws IOException {
+    byte[] pdf =
+        ExtractTestPdfs.pdf(
+            Page.letter(
+                new Text(72, 700, 8, "xyz"),
+                new Text(90, 700, 8, "vxs"),
+                new Text(72, 650, 8, "xyz"),
+                new Text(90.0078125, 650, 8, "vxs")),
+            ExtractTestPdfs.headingsPage());
+
+    assertThat(strip(pdf, 6).runsByPage().get(1))
+        .extracting(TextRun::line, TextRun::text)
+        .containsExactly(tuple(0, "xyz vxs"), tuple(1, "xyz"), tuple(1, "vxs"));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"5, 3", "7, 1"})
+  void theRunSplitIsAParameterOfTheStripStep(double split, int runs) throws IOException {
+    double second = 72 + ExtractTestPdfs.width("one", 10) + 5.5;
+    double third = second + ExtractTestPdfs.width("two", 10) + 6.5;
+    byte[] pdf =
+        ExtractTestPdfs.pdf(
+            Page.letter(
+                new Text(72, 700, 10, "one"),
+                new Text(second, 700, 10, "two"),
+                new Text(third, 700, 10, "three")),
+            ExtractTestPdfs.headingsPage());
+
+    assertThat(strip(pdf, split).runsByPage().get(1)).hasSize(runs);
+  }
+
+  @Test
+  void twoFontSizesOnOneLineCloseTogetherAreOneRun() throws IOException {
+    double second = 72 + ExtractTestPdfs.width("FAKE-15", 8) + 3;
+    byte[] pdf =
+        ExtractTestPdfs.pdf(
+            Page.letter(new Text(72, 700, 8, "FAKE-15"), new Text(second, 700, 11, "copay")),
+            ExtractTestPdfs.headingsPage());
+
+    assertThat(strip(pdf, 6).runsByPage().get(1))
+        .extracting(TextRun::text)
+        .containsExactly("FAKE-15 copay");
+  }
+
+  @Test
+  void runTextIsCleanedLikeLineText() throws IOException {
+    byte[] pdf =
+        ExtractTestPdfs.pdf(
+            Page.letter(new Text(72, 700, 12, "  Co\u0001pay\u0002per visit FAKE  ")),
+            ExtractTestPdfs.headingsPage());
+
+    TextExtractorMain.Stripped stripped = strip(pdf, 6);
+
+    assertThat(stripped.runsByPage().get(1))
+        .extracting(TextRun::text)
+        .containsExactly("Co pay per visit FAKE");
+    assertThat(stripped.lines().getFirst().text()).isEqualTo("Co pay per visit FAKE");
+  }
+
+  @Test
+  void runsCarryTheRowOfTheirLineCell() throws IOException {
+    byte[] pdf =
+        ExtractTestPdfs.pdf(
+            Page.letter(
+                new Text(72, 700, 12, "First line FAKE"),
+                new Text(72, 680, 12, "\u0001 \u0002"),
+                new Text(72, 660, 12, "Second line FAKE")),
+            ExtractTestPdfs.headingsPage());
+
+    TextExtractorMain.Stripped stripped = strip(pdf, 6);
+
+    assertThat(stripped.lines().stream().filter(c -> c.page() == 1).map(ExtractedCell::text))
+        .containsExactly("First line FAKE", "Second line FAKE");
+    assertThat(stripped.runsByPage().get(1))
+        .extracting(TextRun::line, TextRun::text)
+        .containsExactly(tuple(0, "First line FAKE"), tuple(1, "Second line FAKE"));
+    assertThat(stripped.runsByPage().get(2)).extracting(TextRun::line).containsExactly(0, 1);
+  }
+
+  private TextExtractorMain.Stripped strip(byte[] pdf, double split) throws IOException {
+    try (PDDocument document = Loader.loadPDF(pdf)) {
+      return TextExtractorMain.strip(document, split);
+    }
+  }
+
+  private static final List<String> TABLE_PDF_LINES =
+      List.of(
+          "1 important_questions 0 0 Important Questions Answers FAKE",
+          "1 services 1 0 Common Medical Event Services You May Need Network Provider"
+              + " Out-of-Network Provider Limitations",
+          "1 services 2 0 If you visit Primary care visit FAKE-15 copay Not covered None",
+          "1 services 3 0 Specialist visit FAKE-50 copay Not covered Prior approval",
+          "1 services 4 0 Page 1 of 2",
+          "2 services 0 0 Important Questions FAKE",
+          "2 coverage_examples 1 0 About these Coverage Examples: FAKE");
+
+  // A services page with a five-column table drawn as filled rectangles, then the headings page.
+  private static byte[] tablePdf() {
+    return tablePdf(List.of());
+  }
+
+  private static byte[] tablePdf(List<Text> extra) {
+    return tablePdf(extra, List.of());
+  }
+
+  // The table PDF with extra texts, and without the texts whose content is in {@code drop}.
+  private static byte[] tablePdf(List<Text> extra, List<String> drop) {
+    double[] xs = {30, 130, 250, 370, 490, 590};
+    double[] ys = {700, 660, 630, 600};
+    List<ExtractTestPdfs.Rect> rectangles = new ArrayList<>();
+    for (int r = 0; r + 1 < ys.length; r++) {
+      for (int c = 0; c + 1 < xs.length; c++) {
+        rectangles.add(
+            new ExtractTestPdfs.Rect(xs[c], ys[r + 1], xs[c + 1] - xs[c], ys[r] - ys[r + 1]));
+      }
+    }
+    List<Text> texts =
+        new ArrayList<>(
+            List.of(
+                new Text(72, 740, 8, "Important Questions Answers FAKE"),
+                new Text(35, 680, 8, "Common Medical Event"),
+                new Text(135, 680, 8, "Services You May Need"),
+                new Text(255, 680, 8, "Network Provider"),
+                new Text(375, 680, 8, "Out-of-Network Provider"),
+                new Text(495, 680, 8, "Limitations"),
+                new Text(35, 642, 8, "If you visit"),
+                new Text(135, 642, 8, "Primary care visit"),
+                new Text(255, 642, 8, "FAKE-15 copay"),
+                new Text(375, 642, 8, "Not covered"),
+                new Text(495, 642, 8, "None"),
+                new Text(135, 612, 8, "Specialist visit"),
+                new Text(255, 612, 8, "FAKE-50 copay"),
+                new Text(375, 612, 8, "Not covered"),
+                new Text(495, 612, 8, "Prior approval"),
+                new Text(500, 100, 8, "Page 1 of 2")));
+    texts.removeIf(text -> drop.contains(text.content()));
+    texts.addAll(extra);
+    return ExtractTestPdfs.pdfWithRectangles(
+        rectangles, new Page(PDRectangle.LETTER, null, 0, texts), ExtractTestPdfs.headingsPage());
+  }
+
+  // Every word of the services cells on page 1, sorted.
+  private static List<String> servicesWords(TextExtractorMain.Result result) {
+    return result.lines().stream()
+        .map(TextExtractorMainTest::json)
+        .filter(n -> n.get("page").intValue() == 1)
+        .filter(n -> n.get("section").stringValue().equals("services"))
+        .flatMap(n -> Arrays.stream(n.get("text").stringValue().split(" ")))
+        .sorted()
+        .toList();
+  }
+
+  private static String cell(String line) {
+    return position(line) + " " + json(line).get("text").stringValue();
   }
 
   // Four pages, told apart in the collector by media box height (792 plus the page number).

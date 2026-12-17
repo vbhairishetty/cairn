@@ -36,8 +36,11 @@ cards (DRAFT to READY) in `/plan-day`.
 | T-026 | Parse cost-sharing cell text into typed rules | sde2-implementer | DONE (PR #37) | - |
 | T-027 | Tag each extracted line with its SBC section and refuse non-SBCs | sde2-implementer | DONE (PR #38) | - |
 | T-032 | Create an extraction job only for SBC uploads | sde1-implementer | DONE (PR #39) | - |
-| T-029 | Shared plan types and the validated plan the engine reads (D2a) | sde2-implementer | IN_PROGRESS | - |
-| T-028a | Collect table shapes in the extraction child; allow table cells | sde2-implementer | IN_PROGRESS | - |
+| T-029 | Shared plan types and the validated plan the engine reads (D2a) | sde2-implementer | DONE (PR #43) | - |
+| T-028a | Collect table shapes in the extraction child; allow table cells | sde2-implementer | DONE (PR #44) | - |
+| T-028b | Read the SBC services table into rows and columns | sde2-implementer | IN_REVIEW (PR #47) | T-028a |
+| T-033 | Make CI survive Maven Central rate limiting | junior-implementer | DONE (PR #45) | - |
+| T-030 | Compute a plan's yearly cost with the six-step engine | sde2-implementer | DONE (PR #46) | T-029 |
 
 ## Day 2 onward
 
@@ -318,6 +321,36 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
   (415) and a 51-page PDF (422) for `dental`, `vision` and `brochure`. (S2) The re-extract card
   must refuse non-SBC documents (endpoint or handler) with a test. (S3) Old failed `not_an_sbc`
   jobs on non-SBC files stay until delete-everything; no action.
+- Text stripper form re-parsing (T-028a security S1, orchestrator decision): a large form drawn
+  many times is re-parsed on every `Do` by `TextLineStripper` with no cap, so such a file only
+  stops at the child's 30 s limit (`parse_timeout`). Card to draft: a per-page form-draw or
+  decoded-bytes budget for the text stripper, with a fallback that keeps today's output.
+- Engine card (T-030), from T-029 security S4: plan amounts are bounded per value only; bound
+  event counts and price assumptions, or treat a `Money` overflow as "estimate incomplete", with
+  a test at maximum counts and prices.
+- T-028b, from T-028a review: a painted clipping path (`W f`) emits no shape; Type3 glyphs are
+  not collected; any content-stream operator error makes the page `Failed` (falls back). All
+  recorded in the T-028b card.
+- Normalize card (T-028b security S1 and R1, orchestrator decision 2026-12-16): quarantine a
+  services page whose network column titles are missing, duplicated or ambiguous (two network
+  names in one title cell, "In-Network" and "Out-of-Network" in one cell, or a title missing from
+  a network column), with a test for each; the title row may carry a heading across the network
+  columns ("What You Will Pay"), which is not a network name.
+- Normalize and review-screen cards (TM-01 accepted risk, T-028b): show each value's source cell
+  (page, row, column) so a value under the wrong network can be seen and corrected.
+- T-031 (T-030 security L1, director decision pending): the High scenario doubles each count, so
+  an expected count over 499 exceeds the engine's 1,000 cap. Options: cap entry at 499; clamp
+  High to 1,000 as a labeled assumption; or raise the engine cap to 2,001 (recommended; sums
+  still fit `Money`).
+- Profile, web and CLI cards (T-030 review R5, security L2): reject `er_physician` above
+  `er_facility` with a 400 or a CLI usage error before the engine, for every plan.
+- Common card (T-030 security L3): `Money` keeps a caller's `BigDecimal` subclass when the scale
+  is already 2; copy it to a plain `BigDecimal` before the checks, as `Checks.rate` does, with a
+  `MoneyTest` case.
+- Reconciliation card (T-030 review R8): pin that `Breakdown.toString` prints no excluded-event
+  count; reconciliation merges same-visit CMS claim lines before calling `CostCalculator.run`.
+- Rules card (T-030): move engine step 1's source ("in-network preventive care has no cost
+  sharing") from an assumption into versioned rule data with a `source_url`.
 
 ## Cut list (first to go)
 

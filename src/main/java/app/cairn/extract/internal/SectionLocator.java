@@ -165,8 +165,8 @@ final class SectionLocator {
     return text.startsWith("aboutthesecoverageexamples");
   }
 
-  // Lower case with Locale.ROOT and every whitespace character removed.
-  private static String normalize(String text) {
+  /** Lower case with Locale.ROOT and every whitespace character removed. */
+  static String normalize(String text) {
     StringBuilder out = new StringBuilder(text.length());
     text.codePoints()
         .filter(c -> !Character.isWhitespace(c) && !Character.isSpaceChar(c))

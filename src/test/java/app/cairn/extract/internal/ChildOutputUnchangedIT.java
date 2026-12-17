@@ -3,7 +3,9 @@ package app.cairn.extract.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assumptions.assumeThat;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -22,15 +24,19 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.util.unit.DataSize;
 
 /**
- * T-028a criteria 4 and 7: for each public SBC fixture, the real child, started the way production
- * starts it, prints byte for byte what it printed before the shape collector was added. The output
- * is compared by SHA-256 and never printed. Without a fixture the test skips locally and fails in
- * CI.
+ * T-028b criterion 10: the pin of the child's output. For each public SBC fixture, the real child,
+ * started the way production starts it, prints byte for byte the output captured when the services
+ * table reader was added ({@code child-output.sha256}; its content is checked by
+ * ServicesTableGoldenIT). With every page's shapes refused, the child's steps print byte for byte
+ * the line output of the child before that card ({@code child-output-lines.sha256}), so the
+ * fallback is proved. Output is compared by SHA-256 and never printed. Without a fixture the test
+ * skips locally and fails in CI.
  */
 class ChildOutputUnchangedIT {
 
   private static final Path FIXTURES = Path.of("src/test/resources/fixtures/sbc");
   private static final Path CHECKSUMS = FIXTURES.resolve("child-output.sha256");
+  private static final Path LINE_CHECKSUMS = FIXTURES.resolve("child-output-lines.sha256");
 
   @TempDir Path dataDir;
 
@@ -39,6 +45,38 @@ class ChildOutputUnchangedIT {
     assertThat(entries(CHECKSUMS).stream().map(entry -> entry[1]).toList())
         .containsExactlyInAnyOrderElementsOf(
             entries(FIXTURES.resolve("MANIFEST")).stream().map(entry -> entry[1]).toList());
+  }
+
+  @Test
+  void everyManifestFixtureHasALineOutputChecksum() throws IOException {
+    assertThat(entries(LINE_CHECKSUMS).stream().map(entry -> entry[1]).toList())
+        .containsExactlyInAnyOrderElementsOf(
+            entries(FIXTURES.resolve("MANIFEST")).stream().map(entry -> entry[1]).toList());
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("lineChecksums")
+  void withEveryShapeResultRefusedTheOutputIsTheLineOutput(String fixture, String expectedSha256)
+      throws Exception {
+    Path pdf = FIXTURES.resolve("pdf").resolve(fixture);
+    // Skips only outside CI; in CI a missing fixture passes the assumption and fails the assertion.
+    assumeThat(Files.isRegularFile(pdf) || System.getenv("CI") != null)
+        .as("run scripts/fixtures/fetch-sbc-fixtures.sh to fetch the SBC fixtures")
+        .isTrue();
+    assertThat(pdf).as("the SBC fixtures must be fetched in CI").isRegularFile();
+
+    TextExtractorMain.Result result =
+        TextExtractorMain.run(pdf.toAbsolutePath(), 50, page -> new ShapeResult.TooMany());
+
+    assertThat(result.exitCode()).isZero();
+    ByteArrayOutputStream printed = new ByteArrayOutputStream();
+    for (String line : result.lines()) {
+      printed.write(line.getBytes(StandardCharsets.UTF_8));
+      printed.write('\n');
+    }
+    assertThat(sha256(printed.toByteArray()))
+        .as("SHA-256 of the line output")
+        .isEqualTo(expectedSha256);
   }
 
   @ParameterizedTest(name = "{0}")
@@ -69,6 +107,10 @@ class ChildOutputUnchangedIT {
 
   static Stream<Arguments> checksums() throws IOException {
     return entries(CHECKSUMS).stream().map(entry -> Arguments.of(entry[1], entry[0]));
+  }
+
+  static Stream<Arguments> lineChecksums() throws IOException {
+    return entries(LINE_CHECKSUMS).stream().map(entry -> Arguments.of(entry[1], entry[0]));
   }
 
   // Non-comment lines split on spaces: the SHA-256 and the file name come first.
