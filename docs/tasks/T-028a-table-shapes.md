@@ -1,7 +1,7 @@
 ---
 id: T-028a
 title: Collect table shapes in the extraction child and allow table cells in the output
-status: IN_REVIEW
+status: DONE
 complexity: medium
 risk: high
 agent: sde2-implementer

@@ -1,0 +1,10 @@
+# SHA-256 of the extraction child's line output for each fixture: the child before T-028b, which
+# printed one cell per visual line. These are the values child-output.sha256 held at e624467
+# (captured at 0879b63, before T-028a), re-checked on 2026-12-16 by running the child at e624467
+# with the production JVM flags, page limit 50 and a 30-second limit.
+# Format: <sha256> <fixture file name>. Checked by ChildOutputUnchangedIT
+# (withEveryShapeResultRefusedTheOutputIsTheLineOutput): with every shape result refused, the
+# child must still print exactly these bytes.
+c1f8e08daac6f3350a83d7a0e5a2be38847a18f5411b06d992836ad9c0bcbcb2 kaiser-seattle-most-standard-2026.pdf
+f4f8e761923e319bd6b74c572a73eb835c5b96fe7690ec769fee875421dfbd61 aetna-seattle-most-preventive-2026.pdf
+b40f16ae946c07e12e75d118cf0a3161a16bc784800732da2d1ea2a4b2ca4b89 premera-standard-ppo-2026.pdf

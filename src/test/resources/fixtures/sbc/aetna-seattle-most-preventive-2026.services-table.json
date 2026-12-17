@@ -1,0 +1,280 @@
+{
+  "fixture": "aetna-seattle-most-preventive-2026.pdf",
+  "network_columns": {
+    "in_network": 2,
+    "out_of_network": 3
+  },
+  "rows": [
+    {
+      "page": 2,
+      "service_text": "Primary care visit to treat an injury or illness",
+      "services": [
+        "primary_care"
+      ],
+      "in_network": "$15 copay/visit, deductible doesn't apply",
+      "out_of_network": "40% coinsurance"
+    },
+    {
+      "page": 2,
+      "service_text": "Specialist visit",
+      "services": [
+        "specialist"
+      ],
+      "in_network": "$15 copay/visit, deductible doesn't apply",
+      "out_of_network": "40% coinsurance"
+    },
+    {
+      "page": 2,
+      "service_text": "Preventive care /screening /immunization",
+      "services": [
+        "preventive"
+      ],
+      "in_network": "No charge",
+      "out_of_network": "40% coinsurance"
+    },
+    {
+      "page": 2,
+      "service_text": "Diagnostic test (x-ray, blood work)",
+      "services": [
+        "diagnostic_test"
+      ],
+      "in_network": "10% coinsurance",
+      "out_of_network": "40% coinsurance"
+    },
+    {
+      "page": 2,
+      "service_text": "Imaging (CT/PET scans, MRIs)",
+      "services": [
+        "imaging"
+      ],
+      "in_network": "10% coinsurance",
+      "out_of_network": "40% coinsurance"
+    },
+    {
+      "page": 2,
+      "service_text": "Generic drugs",
+      "services": [
+        "generic_rx"
+      ],
+      "in_network": "30% coinsurance with minimum & maximum/prescripti on, deductible doesn't apply: $10 minimum & $100 maximum (retail), $20 minimum & $200 maximum (mail order)",
+      "out_of_network": "Not covered"
+    },
+    {
+      "page": 3,
+      "service_text": "Preferred brand drugs",
+      "services": [
+        "preferred_brand_rx"
+      ],
+      "in_network": "40% coinsurance with minimum & maximum/prescripti on, deductible doesn't apply: $10 minimum & $100 maximum (retail), $20 minimum & $200 maximum (mail order)",
+      "out_of_network": "Not covered"
+    },
+    {
+      "page": 3,
+      "service_text": "Non-preferred brand drugs",
+      "services": [
+        "non_preferred_brand_rx"
+      ],
+      "in_network": "40% coinsurance with minimum & maximum/prescripti on, deductible doesn't apply: $10 minimum & $100 maximum (retail), $20 minimum & $200 maximum (mail order)",
+      "out_of_network": "Not covered"
+    },
+    {
+      "page": 3,
+      "service_text": "Specialty drugs",
+      "services": [
+        "specialty_rx"
+      ],
+      "in_network": "Applicable cost as noted above for generic or brand drugs",
+      "out_of_network": "Not covered"
+    },
+    {
+      "page": 3,
+      "service_text": "Facility fee (e.g., ambulatory surgery center)",
+      "services": [
+        "outpatient_facility"
+      ],
+      "in_network": "10% coinsurance",
+      "out_of_network": "40% coinsurance"
+    },
+    {
+      "page": 3,
+      "service_text": "Physician/surgeon fees",
+      "services": [
+        "outpatient_physician"
+      ],
+      "in_network": "10% coinsurance",
+      "out_of_network": "40% coinsurance"
+    },
+    {
+      "page": 3,
+      "service_text": "Emergency room care",
+      "services": [
+        "er_facility"
+      ],
+      "in_network": "10% coinsurance after $150 copay/visit, deductible doesn't apply",
+      "out_of_network": "10% coinsurance after $150 copay/visit, deductible doesn't apply"
+    },
+    {
+      "page": 4,
+      "service_text": "Emergency medical transportation",
+      "services": [
+        "emergency_transport"
+      ],
+      "in_network": "10% coinsurance, deductible doesn't apply",
+      "out_of_network": "10% coinsurance, deductible doesn't apply"
+    },
+    {
+      "page": 4,
+      "service_text": "Urgent care",
+      "services": [
+        "urgent_care"
+      ],
+      "in_network": "$15 copay/visit, deductible doesn't apply",
+      "out_of_network": "40% coinsurance"
+    },
+    {
+      "page": 4,
+      "service_text": "Facility fee (e.g., hospital room)",
+      "services": [
+        "hospital_facility"
+      ],
+      "in_network": "10% coinsurance after $200 copay/stay, deductible doesn't apply",
+      "out_of_network": "40% coinsurance after $200 copay/stay, deductible doesn't apply"
+    },
+    {
+      "page": 4,
+      "service_text": "Physician/surgeon fees",
+      "services": [
+        "hospital_physician"
+      ],
+      "in_network": "10% coinsurance",
+      "out_of_network": "40% coinsurance"
+    },
+    {
+      "page": 4,
+      "service_text": "Outpatient services",
+      "services": [
+        "mental_health_outpatient"
+      ],
+      "in_network": "Office: $15 copay/visit, deductible doesn't apply: other outpatient services: no charge",
+      "out_of_network": "Office: $15 copay/visit, deductible doesn't apply: other outpatient services: no charge"
+    },
+    {
+      "page": 4,
+      "service_text": "Inpatient services",
+      "services": [
+        "mental_health_inpatient"
+      ],
+      "in_network": "10% coinsurance after $200 copay/ stay, deductible doesn't apply",
+      "out_of_network": "40% coinsurance after $200 copay/ stay, deductible doesn't apply"
+    },
+    {
+      "page": 4,
+      "service_text": "Office visits",
+      "services": [
+        "prenatal_postnatal_office"
+      ],
+      "in_network": "No charge",
+      "out_of_network": "40% coinsurance"
+    },
+    {
+      "page": 4,
+      "service_text": "Childbirth/delivery professional services",
+      "services": [
+        "childbirth_professional"
+      ],
+      "in_network": "10% coinsurance",
+      "out_of_network": "40% coinsurance"
+    },
+    {
+      "page": 4,
+      "service_text": "Childbirth/delivery facility services",
+      "services": [
+        "childbirth_facility"
+      ],
+      "in_network": "10% coinsurance after $200 copay/ stay, deductible doesn't apply; copay waived for newborn hospital expenses",
+      "out_of_network": "40% coinsurance after $200 copay/ stay, deductible doesn't apply; copay waived for newborn hospital expenses"
+    },
+    {
+      "page": 4,
+      "service_text": "Home health care",
+      "services": [
+        "home_health"
+      ],
+      "in_network": "10% coinsurance",
+      "out_of_network": "40% coinsurance"
+    },
+    {
+      "page": 5,
+      "service_text": "Rehabilitation services",
+      "services": [
+        "rehabilitation"
+      ],
+      "in_network": "$15 copay/visit, deductible doesn't apply",
+      "out_of_network": "40% coinsurance"
+    },
+    {
+      "page": 5,
+      "service_text": "Habilitation services",
+      "services": [
+        "habilitation"
+      ],
+      "in_network": "No charge",
+      "out_of_network": "No charge"
+    },
+    {
+      "page": 5,
+      "service_text": "Skilled nursing care",
+      "services": [
+        "skilled_nursing"
+      ],
+      "in_network": "10% coinsurance after $200 copay/stay, deductible doesn't apply",
+      "out_of_network": "40% coinsurance after $200 copay/stay, deductible doesn't apply"
+    },
+    {
+      "page": 5,
+      "service_text": "Durable medical equipment",
+      "services": [
+        "durable_medical_equipment"
+      ],
+      "in_network": "10% coinsurance",
+      "out_of_network": "40% coinsurance"
+    },
+    {
+      "page": 5,
+      "service_text": "Hospice services",
+      "services": [
+        "hospice"
+      ],
+      "in_network": "10% coinsurance",
+      "out_of_network": "Not covered"
+    },
+    {
+      "page": 5,
+      "service_text": "Children's eye exam",
+      "services": [
+        "child_eye_exam"
+      ],
+      "in_network": "Not covered",
+      "out_of_network": "Not covered"
+    },
+    {
+      "page": 5,
+      "service_text": "Children's glasses",
+      "services": [
+        "child_glasses"
+      ],
+      "in_network": "Not covered",
+      "out_of_network": "Not covered"
+    },
+    {
+      "page": 5,
+      "service_text": "Children's dental check-up",
+      "services": [
+        "child_dental_checkup"
+      ],
+      "in_network": "Not covered",
+      "out_of_network": "Not covered"
+    }
+  ],
+  "continuations": []
+}

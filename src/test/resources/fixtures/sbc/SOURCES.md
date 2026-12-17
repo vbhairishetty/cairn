@@ -232,3 +232,14 @@ cells) is meant to make baby and fracture parse.
 | --- | --- | --- | --- |
 | Every value against the page images (30 service rows x 2 networks, limits, 3 coverage examples, header); every source text found in PDFBox text; validates against `cairn-plan-v2.json` (`jsonschema` 4.23.0) | Orchestrator | 2026-12-03 | All values match; 130 source texts found; VALID |
 | No member data (PDFBox 3.0.8 text and metadata scan; no form fields, no member identifiers) | Independent reviewer and security reviewer | 2026-12-02 | None found |
+
+## Services table expectation files (T-028b)
+
+`<fixture>.services-table.json` (one per fixture above, format `services-table.schema.json`,
+Draft 2020-12): the 30 service rows of each services table in page and row order, with the service
+text, the golden services, both network texts, Kaiser's limitations text, and Kaiser's continuation
+cells on pages 3 and 4. Checked by `ServicesTableGoldenIT` and `ServicesTablePerturbationIT`.
+
+| Check | Who | When | Result |
+| --- | --- | --- | --- |
+| services-table expectation files | Implementer, then orchestrator | 2026-12-16 | Built by the implementer from the fixture PDFs; hand-checked by the orchestrator on 2026-12-16 against an independent reading (90 rows, all fields equal; network texts equal to the golden source.text) |
