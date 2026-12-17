@@ -41,7 +41,10 @@ cards (DRAFT to READY) in `/plan-day`.
 | T-028b | Read the SBC services table into rows and columns | sde2-implementer | DONE (PR #47) | T-028a |
 | T-033 | Make CI survive Maven Central rate limiting | junior-implementer | DONE (PR #45) | - |
 | T-030 | Compute a plan's yearly cost with the six-step engine | sde2-implementer | DONE (PR #46) | T-029 |
-| T-031a | Raise the engine's usage count cap to 2,001 so the High scenario fits | sde1-implementer | IN_REVIEW (PR #48) | T-030 |
+| T-031a | Raise the engine's usage count cap to 2,001 so the High scenario fits | sde1-implementer | DONE (PR #48) | T-030 |
+| T-031b | Give every plan its low, expected, high and worst-case cost | sde2-implementer | IN_REVIEW (PR #50) | T-031a |
+| T-034a | Expose extracted cells to normalize and create the normalize plan tables | sde1-implementer | DONE (PR #49) | T-028b |
+| T-034b | Turn an extracted SBC's services table into a plan and its cost rules | sde2-implementer | IN_PROGRESS | T-034a |
 
 ## Day 2 onward
 
