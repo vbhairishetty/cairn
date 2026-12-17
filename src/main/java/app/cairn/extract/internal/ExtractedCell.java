@@ -1,5 +1,7 @@
 package app.cairn.extract.internal;
 
+import app.cairn.extract.CellSection;
+
 /**
  * One cell as an extractor found it. Not validated here: the handler checks every cell before the
  * transaction, so a bad cell from any extractor fails the attempt instead of being stored.

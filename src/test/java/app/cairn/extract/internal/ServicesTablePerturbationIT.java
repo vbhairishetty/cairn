@@ -2,6 +2,7 @@ package app.cairn.extract.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.cairn.extract.CellSection;
 import app.cairn.extract.internal.ServicesTableFixtures.Placed;
 import app.cairn.extract.internal.ServicesTableFixtures.ServiceRow;
 import java.io.IOException;

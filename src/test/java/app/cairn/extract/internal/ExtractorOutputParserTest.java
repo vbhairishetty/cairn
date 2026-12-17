@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import app.cairn.extract.CellSection;
 import app.cairn.jobs.JobErrorCode;
 import java.nio.charset.StandardCharsets;
 import java.util.List;

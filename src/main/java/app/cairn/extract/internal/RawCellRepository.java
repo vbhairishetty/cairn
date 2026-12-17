@@ -1,10 +1,13 @@
 package app.cairn.extract.internal;
 
+import app.cairn.extract.CellSection;
+import app.cairn.extract.RawCell;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Types;
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -74,6 +77,36 @@ class RawCellRepository {
     jdbc.sql("delete from extract.raw_cell where document_id = :documentId")
         .param("documentId", documentId)
         .update();
+  }
+
+  /** The document's cells by page, section order (as {@link CellSection}), row and column. */
+  List<RawCell> findByDocument(UUID documentId) {
+    return jdbc.sql(
+            """
+            select id, page, section, row_idx, col_idx, raw_text
+            from extract.raw_cell
+            where document_id = :documentId
+            order by page,
+              case section
+                when 'header' then 0
+                when 'important_questions' then 1
+                when 'services' then 2
+                when 'excluded_services' then 3
+                when 'coverage_examples' then 4
+                else 5
+              end,
+              row_idx, col_idx
+            """)
+        .param("documentId", documentId)
+        .query((rs, n) ->
+            new RawCell(
+                rs.getObject("id", UUID.class),
+                rs.getInt("page"),
+                CellSection.valueOf(rs.getString("section").toUpperCase(Locale.ROOT)),
+                rs.getInt("row_idx"),
+                rs.getInt("col_idx"),
+                rs.getString("raw_text")))
+        .list();
   }
 
   void deleteAll() {

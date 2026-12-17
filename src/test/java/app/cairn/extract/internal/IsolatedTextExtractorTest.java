@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
+import app.cairn.extract.CellSection;
 import app.cairn.extract.internal.ExtractTestPdfs.Page;
 import app.cairn.extract.internal.ExtractTestPdfs.Text;
 import app.cairn.extract.internal.IsolatedTextExtractor.OutputReader;

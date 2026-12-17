@@ -1,13 +1,18 @@
 package app.cairn.extract.internal;
 
+import app.cairn.extract.RawCell;
 import app.cairn.extract.RawCells;
 import java.sql.SQLException;
 import java.time.Duration;
+import java.util.List;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -71,5 +76,12 @@ class DefaultRawCells implements RawCells {
   private static boolean isLockTimeout(DataAccessException e) {
     return e.getMostSpecificCause() instanceof SQLException sql
         && LOCK_NOT_AVAILABLE.equals(sql.getSQLState());
+  }
+
+  /** {@inheritDoc} Reads under REQUIRED, so a caller's transaction and its writes are joined. */
+  @Override
+  @Transactional(propagation = Propagation.REQUIRED, readOnly = true)
+  public List<RawCell> forDocument(UUID documentId) {
+    return cells.findByDocument(documentId);
   }
 }

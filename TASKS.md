@@ -52,6 +52,21 @@ Plan for Mon Nov 23, approved: T-007, T-004, T-002, T-003, T-005, T-006, in that
 
 ## Notes for later cards
 
+- Delete-everything card (T-034a): call `RawCells.deleteAll` first, then `NormalizedPlans.deleteAll`,
+  both outside any transaction (each refuses to run inside one). The raw-cell wipe waits for any
+  extraction still writing, and that writer also writes normalized rows (T-034b), so the plan wipe
+  must come after it.
+  `DeleteAllSecurityTest` must include the concurrent-writer case: a writer past its re-check
+  writes a plan row while delete-all waits; afterwards no `normalize.plan` rows remain (T-034a
+  security L1).
+- Re-extract and per-document delete cards (T-034a security S4): remove that document's normalized
+  plan through a normalize API; `plan.document_id` and the `*_cell_id` columns have no cross-schema
+  foreign keys.
+- T-037 validate card (T-034a review R7, director decision needed): how `validate` treats the
+  `plan_issue` reasons `duplicate_service_row`, `unmapped_service_row` and
+  `services_page_not_read`. Only `ambiguous_network_columns` has an approved rule (a review item
+  on the plan, director 2a); a missing rule otherwise makes the estimate incomplete (design
+  section 6).
 - Day 7 README card: include the known-limitations table from design section 13 (deferred
   from T-008, review findings R6 and N3).
 - T-004: the Dependabot config must ignore `net.jqwik:*` (ADR 0006).

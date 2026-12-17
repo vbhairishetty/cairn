@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.within;
 
 import app.cairn.documents.SyntheticPdfs;
+import app.cairn.extract.CellSection;
 import app.cairn.extract.internal.ExtractTestPdfs.Page;
 import app.cairn.extract.internal.ExtractTestPdfs.Text;
 import java.io.IOException;

@@ -3,6 +3,7 @@ package app.cairn.extract.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assumptions.assumeThat;
 
+import app.cairn.extract.CellSection;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;

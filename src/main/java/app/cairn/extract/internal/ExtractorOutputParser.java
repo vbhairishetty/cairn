@@ -1,5 +1,6 @@
 package app.cairn.extract.internal;
 
+import app.cairn.extract.CellSection;
 import app.cairn.jobs.JobErrorCode;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;

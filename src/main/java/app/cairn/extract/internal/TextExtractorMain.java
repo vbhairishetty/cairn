@@ -1,5 +1,6 @@
 package app.cairn.extract.internal;
 
+import app.cairn.extract.CellSection;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.PrintStream;
