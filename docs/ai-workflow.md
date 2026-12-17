@@ -22,10 +22,10 @@ rewritten except to correct a factual error.
 
 | Measure | Count |
 | --- | --- |
-| Tasks merged | 30 |
-| Review rounds (total) | 82 |
-| Reviewer findings (High / Medium / Low) | 6 / 59 / 206 |
-| Security findings (High / Medium / Low) | 2 / 21 / 124 |
+| Tasks merged | 31 |
+| Review rounds (total) | 84 |
+| Reviewer findings (High / Medium / Low) | 6 / 61 / 212 |
+| Security findings (High / Medium / Low) | 2 / 21 / 128 |
 | Agent outputs rejected by the orchestrator | 1 |
 | CI failures after local gates passed | 5 |
 
@@ -844,3 +844,24 @@ rewritten except to correct a factual error.
 - Director decisions: approve the card; push once security passes; the Dec 16 date and cut.
 - Interview note: "Read the CI logs for which job actually wrote a cache before trusting a root
   cause; GitHub cache keys are immutable, so the first writer wins."
+
+### T-030: Compute a plan's yearly cost with the six-step engine (2026-12-16)
+- Pull request: https://github.com/vbhairishetty/cairn/pull/46
+- Implementer: sde2-implementer (Opus); rounds: 2. The card took one readiness review that checked
+  every hand-worked number and raised two money rules the director decided: R1a (more emergency
+  physician than facility visits is rejected) and R3a (the deductible is reduced only by the part
+  actually paid after a cap).
+- Most important finding (reviewer): the arithmetic matched 12 independent hand-worked cases to
+  the cent, but the decided check order and the exact-network rule for pharmacy limits had no
+  test; moving the R1a throw or adding an rx fallback passed every test. Both are now pinned.
+- Reviewer findings: 0 High, 2 Medium, 6 Low.
+- Security findings: 0 High, 0 Medium, 4 Low (the High scenario can exceed the 1,000 count cap,
+  a decision for T-031; R1a reachable from user input; Money keeps a BigDecimal subclass; the
+  threat model did not name the engine bounds). Follow-ups are in TASKS.md.
+- Rejected: nothing. The orchestrator restored the design clause "Copays and coinsurance do not
+  reduce it", which the implementer had dropped while applying the R3a sentence.
+- CI: passed first time. Before the push, the orchestrator found its own squash would have
+  reverted PR #45 (a failed merge of `main` it had not noticed) and rebuilt the commit.
+- Director decisions: D2a, D8a, R1a, R3a; approve the card; push once security passes.
+- Interview note: "A squash onto a newer main silently reverts whatever the branch never merged;
+  check the diff's file list before every push."
